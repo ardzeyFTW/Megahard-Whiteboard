@@ -16,6 +16,11 @@ const SHAPE_LABELS: Record<ShapeTool, string> = {
 const OPACITY_SNAPS = [25, 50, 75] as const;
 const OPACITY_SNAP_RADIUS = 3;
 
+/** On-screen diameter (CSS px) for the thickness preview dot at the current zoom. */
+export function previewDotSize(size: number, zoom: number): number {
+  return Math.max(1, Number((size * zoom).toFixed(2)));
+}
+
 // Standing-pen illustrations for the ink tray. Colors come from saved prefs, so only plain hex is allowed into the SVG.
 const safeHex = (c: string) => (/^#[0-9a-fA-F]{3,8}$/.test(c) ? c : '#1f1f1f');
 
@@ -90,20 +95,34 @@ export function createEditorTools(ed: Editor, view: HTMLElement): EditorTools {
     ...trayTools.map((t) => t.b), lassoBtn, inkShapeBtn, sep(),
     iconButton('close', 'Stop drawing', () => ed.setTool('select')));
 
+  let syncSizePreview: (() => void) | null = null;
+
   function thicknessRow(opts: { label: string; value: number; max: number; onInput: (v: number) => void }) {
-    // Actual stroke diameter preview up to 28px; scaled proportionally for wider tools like highlighter.
-    const dotSize = (s: number) => (opts.max <= 28 ? s : Math.max(2, Math.round((s / opts.max) * 28)));
     const sizeDot = h('span', { class: 'size-dot' });
     const sizePreview = h('div', { class: 'size-preview', 'aria-hidden': 'true' }, sizeDot);
     const slider = h('input', {
       type: 'range', class: 'slider', title: opts.label, 'aria-label': opts.label,
       'aria-valuetext': `${opts.value} px`, min: 1, max: opts.max, step: 1, value: String(opts.value),
     });
+    let lastDot = '';
+    const syncDot = (v: number) => {
+      const px = `${previewDotSize(v, ed.cam.zoom)}px`;
+      if (px === lastDot) return;
+      lastDot = px;
+      sizeDot.style.setProperty('--dot-size', px);
+    };
     const sync = (v: number) => {
       slider.setAttribute('aria-valuetext', `${v} px`);
-      sizeDot.style.setProperty('--dot-size', `${dotSize(v)}px`);
+      syncDot(v);
     };
     sync(opts.value);
+    syncSizePreview = () => {
+      if (!sizeDot.isConnected) {
+        syncSizePreview = null;
+        return;
+      }
+      syncDot(Number(slider.value));
+    };
     slider.addEventListener('input', () => {
       const v = Number(slider.value);
       sync(v);
@@ -433,6 +452,7 @@ export function createEditorTools(ed: Editor, view: HTMLElement): EditorTools {
   const offChange = ed.onChange(update);
   const offRender = ed.onRender(() => {
     zoomLabel.textContent = `${Math.round(ed.cam.zoom * 100)}%`;
+    syncSizePreview?.();
     positionSelBar();
   });
   update();
@@ -440,6 +460,7 @@ export function createEditorTools(ed: Editor, view: HTMLElement): EditorTools {
   return {
     dock, zoomBar, selBar, imageInput, update,
     destroy() {
+      syncSizePreview = null;
       offChange();
       offRender();
     },

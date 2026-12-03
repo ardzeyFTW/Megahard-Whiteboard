@@ -286,11 +286,14 @@ button { cursor: pointer; }
   border: 1px solid var(--panel-border);
 }
 .size-preview {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   background: var(--hover);
 }
 .size-preview .size-dot {
+  flex: none;
   width: var(--dot-size, 4px);
   height: var(--dot-size, 4px);
   background: var(--ink, currentColor);
