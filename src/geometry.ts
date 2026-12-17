@@ -1,4 +1,4 @@
-import type { Bounds, El, Handle, Pt, ShapeKind } from './types';
+import type { Bounds, El, Handle, Pt, ShapeEl, ShapeKind } from './types';
 import { fitTextBox } from './text';
 
 export const arrowSize = (strokeWidth: number) => Math.max(12, strokeWidth * 3.5);
@@ -252,6 +252,55 @@ export function cutPolyline(pts: number[], r: Bounds): number[][] | null {
   if (!cut) return null;
   if (cur.length >= 6) pieces.push(cur);
   return pieces;
+}
+
+/**
+ * Cut square `sq` out of a shape's outline, returning surviving line segments (for polygons)
+ * or polyline arcs (for ellipses), or null when nothing was cut.
+ */
+export function cutShapeOutline(
+  el: ShapeEl,
+  sq: Bounds,
+): { kind: 'lines'; segments: [Pt, Pt][] } | { kind: 'polylines'; pieces: number[][] } | null {
+  const raw = shapeOutline(el.kind, el.x, el.y, el.w, el.h);
+  const poly = el.rotation ? raw.map((pt) => rotatePt(pt, centerOf(el), el.rotation!)) : raw;
+  const padded = inflate(sq, el.strokeWidth / 2);
+
+  if (el.kind === 'ellipse') {
+    const pts: number[] = [];
+    for (const pt of poly) pts.push(pt.x, pt.y, 0.5);
+    pts.push(poly[0].x, poly[0].y, 0.5);
+    const pieces = cutPolyline(pts, padded);
+    if (!pieces) return null;
+    if (pieces.length >= 2) {
+      const first = pieces[0];
+      const last = pieces[pieces.length - 1];
+      if (
+        last[last.length - 3] === pts[0] &&
+        last[last.length - 2] === pts[1] &&
+        first[0] === pts[0] &&
+        first[1] === pts[1]
+      ) {
+        pieces[0] = [...pieces.pop()!, ...first.slice(3)];
+      }
+    }
+    return { kind: 'polylines', pieces };
+  }
+
+  const segments: [Pt, Pt][] = [];
+  let hit = false;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const c = clipSegment(a.x, a.y, b.x, b.y, padded);
+    if (!c) {
+      segments.push([a, b]);
+      continue;
+    }
+    hit = true;
+    if (c[0] > 0) segments.push([a, { x: a.x + (b.x - a.x) * c[0], y: a.y + (b.y - a.y) * c[0] }]);
+    if (c[1] < 1) segments.push([{ x: a.x + (b.x - a.x) * c[1], y: a.y + (b.y - a.y) * c[1] }, b]);
+  }
+  return hit ? { kind: 'lines', segments } : null;
 }
 
 /** Lasso selection: ink needs most of its points inside; everything else needs its center inside. */

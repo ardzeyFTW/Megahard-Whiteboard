@@ -1,6 +1,6 @@
 import type { Background, BoardDoc, Bounds, Camera, El, Handle, LineEl, Pt, ShapeEl, ShapeKind, StrokeEl } from '../types';
 import {
-  boundsOf, clipSegment, cutPolyline, eraseHit, hitTest, inLasso, normRect, rectContains, rectInside, rectsIntersect, resizeBounds, rotateEl, rotatePt, rotationOf, transformEl, translateEl,
+  boundsOf, clipSegment, cutPolyline, cutShapeOutline, eraseHit, hitTest, inLasso, normRect, rectContains, rectInside, rectsIntersect, resizeBounds, rotateEl, rotatePt, rotationOf, transformEl, translateEl,
   unionBounds,
 } from '../geometry';
 import { ImageCache, drawBackground, drawElement, drawElements, makeThumbnail, renderBoard, type DrawOpts } from '../render';
@@ -1940,13 +1940,13 @@ export class Editor {
         next.push(el);
         continue;
       }
-      // Shapes are always erased whole; the square eraser cuts ink and lines where it passes.
-      if (!area || el.type === 'shape') {
+      // Filled shapes are erased whole; the square eraser cuts ink, lines, and hollow shapes where it passes.
+      if (!area || (el.type === 'shape' && el.fill !== 'transparent')) {
         if (samples.some((p) => eraseHit(el, p, r))) changed = true;
         else next.push(el);
         continue;
       }
-      let pieces: (StrokeEl | LineEl)[] = [el];
+      let pieces: (StrokeEl | LineEl | ShapeEl)[] = [el];
       for (const p of samples) {
         const sq: Bounds = { x: p.x - r, y: p.y - r, w: r * 2, h: r * 2 };
         pieces = pieces.flatMap((piece) => (rectsIntersect(boundsOf(piece), sq) && this.cutElement(piece, sq)) || [piece]);
@@ -1967,8 +1967,33 @@ export class Editor {
     for (const id of [...this.selection]) if (!kept.has(id)) this.selection.delete(id);
   }
 
-  /** What's left of an ink stroke or line after rubbing out square `sq`, or null when it's untouched. */
-  private cutElement(el: StrokeEl | LineEl, sq: Bounds): (StrokeEl | LineEl)[] | null {
+  /** What's left of an ink stroke, line, or hollow shape after rubbing out square `sq`, or null when untouched. */
+  private cutElement(el: StrokeEl | LineEl | ShapeEl, sq: Bounds): (StrokeEl | LineEl)[] | null {
+    if (el.type === 'shape') {
+      const res = cutShapeOutline(el, sq);
+      if (!res) return null;
+      if (res.kind === 'lines') {
+        return res.segments.map(([p1, p2], i) => ({
+          type: 'line',
+          id: i ? uid() : el.id,
+          x1: p1.x,
+          y1: p1.y,
+          x2: p2.x,
+          y2: p2.y,
+          color: el.stroke,
+          strokeWidth: el.strokeWidth,
+          arrowEnd: false,
+        }));
+      }
+      return res.pieces.map((points, i) => ({
+        type: 'stroke',
+        id: i ? uid() : el.id,
+        points,
+        color: el.stroke,
+        size: el.strokeWidth,
+        simulatePressure: false,
+      }));
+    }
     if (el.type === 'stroke') {
       // Grow the square by the ink's half-width so the cut ends' round caps stop at its edge.
       const pts = el.points;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundsOf, hitTest, normAngle, resizeBounds, rotateEl, transformEl, unionBounds } from './geometry';
+import { boundsOf, cutShapeOutline, hitTest, normAngle, resizeBounds, rotateEl, transformEl, unionBounds } from './geometry';
 import { sanitizeElement } from './model';
 import type { ImageEl, LineEl, NoteEl, ShapeEl, StrokeEl } from './types';
 
@@ -205,5 +205,61 @@ describe('resizeBounds', () => {
     expect(toPast.y + toPast.h / 2).toBeCloseTo(cy);
     expect(toPast.w).toBe(4);
     expect(toPast.h).toBe(100);
+  });
+});
+
+describe('cutShapeOutline', () => {
+  it('returns null when the square misses or stays inside a hollow rectangle', () => {
+    const r = rect({ x: 0, y: 0, w: 100, h: 100, strokeWidth: 2 });
+    expect(cutShapeOutline(r, { x: 20, y: 20, w: 60, h: 60 })).toBeNull();
+    expect(cutShapeOutline(r, { x: 150, y: 150, w: 20, h: 20 })).toBeNull();
+  });
+
+  it('splits a cut rectangle edge into two segments while keeping the other edges intact', () => {
+    const r = rect({ x: 0, y: 0, w: 100, h: 100, strokeWidth: 2 });
+    const res = cutShapeOutline(r, { x: 40, y: -5, w: 20, h: 10 })!;
+    expect(res).not.toBeNull();
+    expect(res.kind).toBe('lines');
+    if (res.kind === 'lines') {
+      // Top edge (0..100) is cut at [39..61] -> 2 pieces, plus right, bottom, left = 5 segments.
+      expect(res.segments).toHaveLength(5);
+      expect(res.segments[0]).toEqual([{ x: 0, y: 0 }, { x: 39, y: 0 }]);
+      expect(res.segments[1]).toEqual([{ x: 61, y: 0 }, { x: 100, y: 0 }]);
+    }
+  });
+
+  it('cuts a rotated rectangle in world space', () => {
+    // 100x20 rect centered at (50, 10) rotated 90 deg -> spans x:[40, 60], y:[-40, 60].
+    const r = rect({ x: 0, y: 0, w: 100, h: 20, strokeWidth: 0, rotation: Math.PI / 2 });
+    // Erase the top-right corner area around (60, -40).
+    const res = cutShapeOutline(r, { x: 55, y: -45, w: 10, h: 10 })!;
+    expect(res).not.toBeNull();
+    expect(res.kind).toBe('lines');
+    if (res.kind === 'lines') {
+      expect(res.segments).toHaveLength(4);
+      // Verify the cut points lie on the rotated bounding box edges.
+      for (const [a, b] of res.segments) {
+        expect(a.x).toBeGreaterThanOrEqual(40 - 1e-6);
+        expect(b.x).toBeLessThanOrEqual(60 + 1e-6);
+      }
+    }
+  });
+
+  it('merges the closed-loop seam when cutting an ellipse in one spot', () => {
+    const e = rect({ kind: 'ellipse', x: 0, y: 0, w: 100, h: 100, strokeWidth: 2 });
+    // Cut at the bottom (50, 100), away from poly[0] at (100, 50).
+    const res = cutShapeOutline(e, { x: 40, y: 90, w: 20, h: 20 })!;
+    expect(res).not.toBeNull();
+    expect(res.kind).toBe('polylines');
+    if (res.kind === 'polylines') {
+      expect(res.pieces).toHaveLength(1);
+      expect(res.pieces[0].length).toBeGreaterThan(6);
+    }
+  });
+
+  it('returns empty pieces when an ellipse is completely covered', () => {
+    const e = rect({ kind: 'ellipse', x: 0, y: 0, w: 40, h: 40, strokeWidth: 2 });
+    const res = cutShapeOutline(e, { x: -10, y: -10, w: 60, h: 60 });
+    expect(res).toEqual({ kind: 'polylines', pieces: [] });
   });
 });
