@@ -303,6 +303,33 @@ export function cutShapeOutline(
   return hit ? { kind: 'lines', segments } : null;
 }
 
+/**
+ * Straighten a polyline (`[x, y, pressure]` triples) starting at `fromIdx` (a multiple of 3)
+ * through its last point, leaving points before `fromIdx` unchanged.
+ * When `snap` is true, angles within 5° of horizontal, vertical, or 45° snap to that angle.
+ */
+export function straightenPolylineFrom(raw: number[], fromIdx: number, snap: boolean): number[] {
+  if (raw.length - fromIdx < 6) return raw;
+  const prefix = fromIdx > 0 ? raw.slice(0, fromIdx) : [];
+  const x0 = raw[fromIdx], y0 = raw[fromIdx + 1];
+  let x1 = raw[raw.length - 3], y1 = raw[raw.length - 2];
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (snap) {
+    const angle = Math.atan2(y1 - y0, x1 - x0);
+    const snapped = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+    if (Math.abs(angle - snapped) < (5 * Math.PI) / 180) {
+      x1 = x0 + Math.cos(snapped) * len;
+      y1 = y0 + Math.sin(snapped) * len;
+    }
+  }
+  const steps = Math.max(1, Math.ceil(len / 4));
+  const out = prefix;
+  for (let i = 0; i <= steps; i++) {
+    out.push(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, 0.5);
+  }
+  return out;
+}
+
 /** Lasso selection: ink needs most of its points inside; everything else needs its center inside. */
 export function inLasso(el: El, poly: Pt[]): boolean {
   if (el.type === 'stroke') {

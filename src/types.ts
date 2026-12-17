@@ -29,6 +29,8 @@ export interface StrokeEl {
   /** 0.05 – 1. Defaults to 1 (0.4 for highlighter strokes). */
   opacity?: number;
   simulatePressure?: boolean;
+  /** Draw polyline directly with Canvas2D stroke instead of perfect-freehand smoothing/thinning. */
+  exact?: boolean;
 }
 
 export interface ShapeEl {

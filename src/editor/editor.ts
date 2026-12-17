@@ -1,6 +1,6 @@
 import type { Background, BoardDoc, Bounds, Camera, El, Handle, LineEl, Pt, ShapeEl, ShapeKind, StrokeEl } from '../types';
 import {
-  boundsOf, clipSegment, cutPolyline, cutShapeOutline, eraseHit, hitTest, inLasso, normRect, rectContains, rectInside, rectsIntersect, resizeBounds, rotateEl, rotatePt, rotationOf, transformEl, translateEl,
+  boundsOf, clipSegment, cutPolyline, cutShapeOutline, eraseHit, hitTest, inLasso, normRect, rectContains, rectInside, rectsIntersect, resizeBounds, rotateEl, rotatePt, rotationOf, straightenPolylineFrom, transformEl, translateEl,
   unionBounds,
 } from '../geometry';
 import { ImageCache, drawBackground, drawElement, drawElements, makeThumbnail, renderBoard, type DrawOpts } from '../render';
@@ -225,9 +225,9 @@ interface SelFrame {
 type Interaction =
   | { kind: 'pan'; sx: number; sy: number; cam: Camera }
   | { kind: 'pinch'; dist: number; mid: Pt; cam: Camera }
-  // `raw` is the freehand path (lightly smoothed); `el` is what's shown (a straight line once Shift has been pressed).
+  // `raw` is the freehand path (lightly smoothed); `el` is what's shown (straightened from `straightFrom` once Shift has been pressed).
   // `last` is the latest pointer position before smoothing. `snap` is true only while Shift is held.
-  | { kind: 'draw'; el: StrokeEl; raw: number[]; last: Pt; dynamic: boolean; straight: boolean; snap: boolean }
+  | { kind: 'draw'; el: StrokeEl; raw: number[]; last: Pt; dynamic: boolean; straightFrom: number | null; snap: boolean }
   // `size` is the eraser's current on-screen size, which grows with `speed` (screen px per ms).
   | { kind: 'erase'; erased: boolean; last: Pt; sp: Pt; t: number; speed: number; size: number }
   | { kind: 'lasso'; pts: Pt[]; base: Set<string> }
@@ -1575,7 +1575,7 @@ export class Editor {
           last: wp,
           // Mouse and touch have no pressure, so thickness follows drawing speed instead.
           dynamic: this.dynamicInk && e.pointerType !== 'pen',
-          straight: false,
+          straightFrom: null,
           snap: false,
           el: {
             type: 'stroke',
@@ -1855,35 +1855,18 @@ export class Editor {
   }
 
   /**
-   * While drawing, pressing Shift turns the stroke into a straight line from where it started to the pointer.
-   * The line stays straight after Shift is released, but only snaps to horizontal/vertical/45° while it's held.
+   * While drawing, pressing Shift straightens the stroke from the point where Shift was pressed to the pointer.
+   * The segment stays straight after Shift is released, but only snaps to horizontal/vertical/45° while it's held.
    */
   private updateStrokeShape(shift: boolean) {
     const st = this.state;
     if (!st || st.kind !== 'draw') return;
-    if (shift) st.straight = true;
+    if (shift && st.straightFrom === null) st.straightFrom = Math.max(0, st.raw.length - 3);
     st.snap = shift;
-    const straight = st.straight;
     const raw = st.raw;
-    let points = raw;
-    if (straight && raw.length >= 6) {
-      const x0 = raw[0], y0 = raw[1];
-      let x1 = raw[raw.length - 3], y1 = raw[raw.length - 2];
-      const len = Math.hypot(x1 - x0, y1 - y0);
-      // Snap to horizontal, vertical and 45° when close.
-      const angle = Math.atan2(y1 - y0, x1 - x0);
-      const snapped = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
-      if (st.snap && Math.abs(angle - snapped) < (5 * Math.PI) / 180) {
-        x1 = x0 + Math.cos(snapped) * len;
-        y1 = y0 + Math.sin(snapped) * len;
-      }
-      // Evenly spaced points at constant pressure give an even, clean line.
-      const steps = Math.max(1, Math.ceil(len / 4));
-      points = [];
-      for (let i = 0; i <= steps; i++) points.push(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, 0.5);
-    }
+    const points = st.straightFrom !== null ? straightenPolylineFrom(raw, st.straightFrom, st.snap) : raw;
     // New object so the cached outline is rebuilt.
-    st.el = { ...st.el, points, simulatePressure: (!straight && st.dynamic) || undefined };
+    st.el = { ...st.el, points, simulatePressure: (st.straightFrom !== 0 && st.dynamic) || undefined };
     this.requestRender();
   }
 
@@ -1992,6 +1975,7 @@ export class Editor {
         color: el.stroke,
         size: el.strokeWidth,
         simulatePressure: false,
+        exact: true,
       }));
     }
     if (el.type === 'stroke') {

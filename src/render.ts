@@ -135,8 +135,29 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: El, o: DrawOpts) 
 function drawUpright(ctx: CanvasRenderingContext2D, el: El, o: DrawOpts) {
   switch (el.type) {
     case 'stroke': {
-      const { body, heads } = strokePaths(el);
       const alpha = el.opacity ?? (el.highlighter ? 0.4 : 1);
+      if (el.exact) {
+        const pts = el.points;
+        if (pts.length >= 3) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = el.color;
+          ctx.lineWidth = el.size;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pts[0], pts[1]);
+          if (pts.length === 3) {
+            ctx.lineTo(pts[0] + 0.01, pts[1]);
+          } else {
+            for (let i = 3; i < pts.length; i += 3) ctx.lineTo(pts[i], pts[i + 1]);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+        break;
+      }
+      const { body, heads } = strokePaths(el);
       ctx.fillStyle = el.color;
       ctx.globalAlpha = alpha;
       ctx.fill(body);

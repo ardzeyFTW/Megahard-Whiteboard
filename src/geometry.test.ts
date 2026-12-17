@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundsOf, cutShapeOutline, hitTest, normAngle, resizeBounds, rotateEl, transformEl, unionBounds } from './geometry';
+import { boundsOf, cutShapeOutline, hitTest, normAngle, resizeBounds, rotateEl, straightenPolylineFrom, transformEl, unionBounds } from './geometry';
 import { sanitizeElement } from './model';
 import type { ImageEl, LineEl, NoteEl, ShapeEl, StrokeEl } from './types';
 
@@ -261,5 +261,41 @@ describe('cutShapeOutline', () => {
     const e = rect({ kind: 'ellipse', x: 0, y: 0, w: 40, h: 40, strokeWidth: 2 });
     const res = cutShapeOutline(e, { x: -10, y: -10, w: 60, h: 60 });
     expect(res).toEqual({ kind: 'polylines', pieces: [] });
+  });
+});
+
+describe('straightenPolylineFrom', () => {
+  it('straightens the whole stroke when fromIdx is 0 and snaps within 5°', () => {
+    // End is ~1.1° off horizontal from (0, 0) -> snaps to y = 0 when snap is true.
+    const raw = [0, 0, 0.3, 10, 8, 0.6, 50, 1, 0.8];
+    const snapped = straightenPolylineFrom(raw, 0, true);
+    expect(snapped[0]).toBe(0);
+    expect(snapped[1]).toBe(0);
+    expect(snapped[snapped.length - 3]).toBeCloseTo(Math.hypot(50, 1));
+    expect(snapped[snapped.length - 2]).toBeCloseTo(0);
+    for (let i = 2; i < snapped.length; i += 3) expect(snapped[i]).toBe(0.5);
+  });
+
+  it('preserves earlier points and straightens only from fromIdx', () => {
+    const raw = [0, 0, 0.3, 10, 15, 0.6, 20, 5, 0.7, 35, 25, 0.8, 60, 5, 0.9];
+    // Shift pressed at index 6 -> (20, 5)
+    const out = straightenPolylineFrom(raw, 6, false);
+    // Prefix [0, 0, 0.3, 10, 15, 0.6] is untouched
+    expect(out.slice(0, 6)).toEqual([0, 0, 0.3, 10, 15, 0.6]);
+    // Anchor at (20, 5) and end at (60, 5)
+    expect(out[6]).toBe(20);
+    expect(out[7]).toBe(5);
+    expect(out[out.length - 3]).toBe(60);
+    expect(out[out.length - 2]).toBe(5);
+    // All points from index 6 onward lie along y = 5
+    for (let i = 6; i < out.length; i += 3) {
+      expect(out[i + 1]).toBeCloseTo(5);
+      expect(out[i + 2]).toBe(0.5);
+    }
+  });
+
+  it('returns raw unchanged when fromIdx is at the last point', () => {
+    const raw = [0, 0, 0.3, 10, 15, 0.6, 20, 5, 0.7];
+    expect(straightenPolylineFrom(raw, raw.length - 3, true)).toBe(raw);
   });
 });

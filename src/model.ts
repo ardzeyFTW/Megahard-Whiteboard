@@ -67,6 +67,7 @@ export function sanitizeElement(raw: unknown, opts: { fitText?: boolean } = {}):
         highlighter: r.highlighter === true || undefined, arrow: r.arrow === true || undefined,
         arrowStart: r.arrowStart === true || undefined, opacity: num(r.opacity) ? clamp(r.opacity, 0.05, 1) : undefined,
         simulatePressure: r.simulatePressure === true || undefined,
+        exact: r.exact === true || undefined,
       };
     }
     case 'shape':
