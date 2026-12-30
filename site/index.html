@@ -174,6 +174,7 @@
     .price-note { font-size: 13px; color: #1a8a55; min-height: 20px; font-weight: 600; }
     .price-sub { font-size: 13px; color: var(--muted); min-height: 20px; margin: 0; }
     .price-card .btn { width: auto; min-width: 168px; border-radius: 999px; padding: 11px 22px; margin: 8px 0 4px; }
+    .price-card .btn.is-soon { opacity: 0.6; cursor: default; pointer-events: none; }
     .price-meta { font-size: 13px; color: var(--muted); min-height: 20px; margin: 0; }
     .price-divider { width: 100%; height: 1px; background: var(--border); margin: 10px 0 6px; border: 0; }
     .price-callout {
@@ -420,7 +421,7 @@
             <div class="price-amount" data-monthly="$8" data-yearly="$80">$8<span class="price-period" data-period-monthly="/mo" data-period-yearly="/yr">/mo</span></div>
             <div class="price-note" data-note-monthly="Billed monthly · cancel anytime" data-note-yearly="Save $16/year (2 months free)">Billed monthly · cancel anytime</div>
             <p class="price-sub">Multi-device sync &amp; hosted rooms</p>
-            <a class="btn btn-primary" href="app/">Get Cloud Pro</a>
+            <button class="btn btn-primary is-soon" type="button" disabled>Coming soon</button>
             <p class="price-meta">Share with up to 10 editors</p>
             <hr class="price-divider" />
             <ul class="price-list">
@@ -437,7 +438,7 @@
             <div class="price-amount" data-monthly="$24" data-yearly="$240">$24<span class="price-period" data-period-monthly="/seat/mo" data-period-yearly="/seat/yr">/seat/mo</span></div>
             <div class="price-note" data-note-monthly="Custom team &amp; review center billing" data-note-yearly="Save $48/seat/year (2 months free)">Custom team &amp; review center billing</div>
             <p class="price-sub">For organizations &amp; review centers</p>
-            <a class="btn btn-secondary" href="app/">Try Enterprise PDF</a>
+            <button class="btn btn-secondary is-soon" type="button" disabled>Coming soon</button>
             <p class="price-meta">White-label &amp; branded PDFs</p>
             <hr class="price-divider" />
             <div class="price-callout">
