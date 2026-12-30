@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Data Processing Addendum (DPA) &amp; Security — Alpha Whiteboard</title>
+  <meta name="description" content="Data Processing Addendum and Sub-processor list for Alpha Whiteboard Enterprise, schools, and review centers." />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="legal.css" />
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="./"><img src="icon.svg" alt="" />Alpha Whiteboard</a>
+      <nav aria-label="Legal">
+        <a href="terms.html">Terms</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="refunds.html">Refunds</a>
+        <a class="active" href="dpa.html">DPA</a>
+        <a href="./">Home</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <article class="doc">
+        <h1>Data Processing Addendum (DPA) &amp; Security</h1>
+        <p class="updated">Effective Date: December 31, 2026 · Operated by ZeyLabs Tech (<code>zeylabstech.com</code>)</p>
+
+        <p>This Data Processing Addendum ("DPA") supplements the <a href="terms.html">Terms of Service</a> for schools, review centers, and business customers ("Customer") using Alpha Whiteboard's managed Cloud Pro or Enterprise services.</p>
+
+        <h2>1. Roles &amp; Scope</h2>
+        <ul>
+          <li>For all User Content uploaded to managed cloud rooms, <strong>Customer is the Data Controller</strong> (or Personal Information Controller under RA 10173) and <strong>ZeyLabs Tech is the Data Processor</strong> (Personal Information Processor).</li>
+          <li>For local-only boards stored on end-user devices, ZeyLabs Tech does not process or receive board data.</li>
+          <li>ZeyLabs Tech processes Customer data solely on documented instructions from Customer as necessary to provide, secure, and support the Service.</li>
+        </ul>
+
+        <h2>2. Technical &amp; Organizational Security Measures</h2>
+        <ul>
+          <li><strong>Encryption in Transit:</strong> All web app traffic, WebSocket collaboration streams, and asset uploads use HTTPS/WSS (TLS 1.2+).</li>
+          <li><strong>Isolated Room Storage:</strong> Each shared board runs in an isolated Durable Object instance protected by high-entropy cryptographic room IDs and role-scoped secrets (host, editor, viewer) hashed server-side with SHA-256.</li>
+          <li><strong>Minimal Data Collection:</strong> No third-party ad networks, analytics beacons, or behavioral profiling scripts are loaded in the application.</li>
+          <li><strong>Client-Side PDF Generation:</strong> Enterprise PDF exports (including company headers, footers, and repeating watermarks) are generated 100% locally in the user's browser/desktop app without uploading board contents to an external PDF server.</li>
+        </ul>
+
+        <h2>3. Authorized Sub-Processors</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Sub-Processor</th>
+              <th>Purpose</th>
+              <th>Data Processed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Cloudflare, Inc.</strong></td>
+              <td>DNS, edge routing, and managed collaboration Workers &amp; Durable Objects (Cloud Pro / Enterprise)</td>
+              <td>Active shared room state, board images, WebSocket traffic</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub, Inc.</strong></td>
+              <td>Static web application hosting (GitHub Pages) &amp; desktop installer distribution</td>
+              <td>Standard web access logs (no board data)</td>
+            </tr>
+            <tr>
+              <td><strong>Payment Processor (PayMongo / Stripe)</strong></td>
+              <td>Subscription billing, invoicing, and payment processing</td>
+              <td>Customer billing details and transaction metadata</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2>4. Data Breach Notification &amp; Deletion</h2>
+        <p>In the event of a confirmed security incident affecting Customer data on managed ZeyLabs Tech infrastructure, we will notify affected Customers without undue delay (and within 72 hours where required by applicable law). Upon termination of a managed subscription, Customer may export all boards as <code>.mh</code> files and request deletion of all server-side copies by emailing <a href="mailto:support@zeylabstech.com">support@zeylabstech.com</a>.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>&copy; 2026 ZeyLabs Tech · Alpha Whiteboard</p>
+      <div class="legal-links">
+        <a href="terms.html">Terms</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="refunds.html">Refunds</a>
+        <a href="dpa.html">DPA</a>
+        <a href="./">Back to Alpha Whiteboard</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -455,7 +455,12 @@ export function mountBoard(root: HTMLElement, doc: BoardDoc, opts: BoardOptions 
             onclick: () => { closeAllModals(); showDownloadModal(availableUpdate?.latestVersion || APP_VERSION); },
           }, 'Download the standalone Windows app (.exe)')),
       ] : []),
-      h('p', { class: 'muted' }, 'Megahard Whiteboard is an independent project. It is not affiliated with or endorsed by Microsoft.')));
+      h('p', { class: 'muted' },
+        h('a', { href: 'https://alpha.zeylabstech.com/terms.html', target: '_blank', rel: 'noopener' }, 'Terms of Service'),
+        ' · ',
+        h('a', { href: 'https://alpha.zeylabstech.com/privacy.html', target: '_blank', rel: 'noopener' }, 'Privacy Policy'),
+        ' · ',
+        h('a', { href: 'https://alpha.zeylabstech.com/refunds.html', target: '_blank', rel: 'noopener' }, 'Refund Policy'))));
   }
 
   const showDownloadAppModal = () => showDownloadModal(availableUpdate?.latestVersion || APP_VERSION);
