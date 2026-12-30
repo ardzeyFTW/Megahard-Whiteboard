@@ -150,26 +150,41 @@
       padding: 8px 14px; border-radius: 7px; cursor: pointer; transition: background 0.15s, color 0.15s;
     }
     .billing-btn.active { background: var(--accent); color: #fff; }
-    .pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; text-align: left; }
+    .pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; text-align: center; align-items: stretch; }
     .edu-section { background: var(--panel); border-block: 1px solid var(--border); }
     .edu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
     .edu-card { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
     .edu-card h3 { margin: 0 0 8px; font-size: 18px; }
     .edu-card p { margin: 0; color: var(--muted); font-size: 14.5px; }
     .price-card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 28px 24px;
-      display: flex; flex-direction: column; gap: 14px;
+      position: relative;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 30px 24px 26px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
     }
-    .price-card.featured { border-color: var(--accent); box-shadow: 0 8px 28px rgba(47, 111, 222, 0.14); }
-    .price-card h3 { margin: 0; font-size: 20px; }
-    .price-desc { margin: 0; color: var(--muted); font-size: 14.5px; min-height: 44px; }
-    .price-amount { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
-    .price-period { font-size: 15px; font-weight: 500; color: var(--muted); margin-left: 4px; }
-    .price-note { font-size: 13px; color: var(--accent); min-height: 20px; font-weight: 600; }
-    .price-list { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 10px; flex: 1; }
-    .price-list li { display: flex; gap: 9px; align-items: flex-start; font-size: 14.5px; color: var(--text); }
-    .price-list svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: #30a46c; }
-    .price-card .btn { width: 100%; }
+    .price-card.featured {
+      border: 2px solid var(--accent);
+      box-shadow: 0 10px 30px rgba(47, 111, 222, 0.14);
+    }
+    .price-rec {
+      font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: -4px;
+    }
+    .price-card h3 { margin: 0; font-size: 20px; font-weight: 700; }
+    .price-amount { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 6px; }
+    .price-period { font-size: 15px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+    .price-note { font-size: 13px; color: #1a8a55; min-height: 20px; font-weight: 600; }
+    .price-sub { font-size: 13px; color: var(--muted); min-height: 20px; margin: 0; }
+    .price-card .btn { width: auto; min-width: 168px; border-radius: 999px; padding: 11px 22px; margin: 8px 0 4px; }
+    .price-meta { font-size: 13px; color: var(--muted); min-height: 20px; margin: 0; }
+    .price-divider { width: 100%; height: 1px; background: var(--border); margin: 10px 0 6px; border: 0; }
+    .price-callout {
+      width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+      padding: 10px 12px; border-radius: 10px; background: var(--bg); font-size: 13.5px; font-weight: 600; color: var(--text);
+      margin-bottom: 4px;
+    }
+    .price-callout svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+    .price-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 11px; width: 100%; text-align: left; }
+    .price-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--text); line-height: 1.45; }
+    .price-list svg { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--accent); }
 
     footer { padding: 32px 0 48px; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
     footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; }
@@ -383,45 +398,58 @@
 
         <div class="pricing-grid">
           <div class="price-card">
-            <h3>Local</h3>
-            <p class="price-desc">Free forever on your own device. No account required.</p>
-            <div class="price-amount">$0<span class="price-period">forever</span></div>
-            <div class="price-note">100% local &amp; offline</div>
-            <ul class="price-list">
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Unlimited local boards (web &amp; Windows .exe)</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Full pen, shape, note &amp; template toolkit</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>PNG image &amp; .mh backup exports</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Limited live sharing (up to 2 editors, 3 viewers)</span></li>
-            </ul>
+            <div class="price-rec" aria-hidden="true">&nbsp;</div>
+            <h3>Local (Free)</h3>
+            <div class="price-amount">$0<span class="price-period">/mo</span></div>
+            <div class="price-note">Free forever on your device</div>
+            <p class="price-sub">No account required</p>
             <a class="btn btn-secondary" href="app/">Start Free</a>
+            <p class="price-meta">100% local &amp; offline</p>
+            <hr class="price-divider" />
+            <ul class="price-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Unlimited local boards (web &amp; Windows .exe)</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Full pen, shape, note, PDF import &amp; template toolkit</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>PNG image &amp; .mh backup exports</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Limited live sharing (up to 2 editors, 3 viewers) or self-host</span></li>
+            </ul>
           </div>
 
           <div class="price-card featured">
+            <div class="price-rec">Recommended</div>
             <h3>Cloud Pro</h3>
-            <p class="price-desc">Multi-device cloud sync and instant team collaboration.</p>
-            <div class="price-amount" data-monthly="$8" data-yearly="$80">$8<span class="price-period" data-period-monthly="/month" data-period-yearly="/year">/month</span></div>
-            <div class="price-note" data-note-monthly="Billed monthly · cancel anytime" data-note-yearly="2 months free — save $16/year">Billed monthly · cancel anytime</div>
-            <ul class="price-list">
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Everything in Local (Free)</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Multi-device cloud sync &amp; persistent rooms</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Hosted sharing (no Cloudflare setup needed)</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Up to 10 concurrent editors &amp; 10+ viewers</span></li>
-            </ul>
+            <div class="price-amount" data-monthly="$8" data-yearly="$80">$8<span class="price-period" data-period-monthly="/mo" data-period-yearly="/yr">/mo</span></div>
+            <div class="price-note" data-note-monthly="Billed monthly · cancel anytime" data-note-yearly="Save $16/year (2 months free)">Billed monthly · cancel anytime</div>
+            <p class="price-sub">Multi-device sync &amp; hosted rooms</p>
             <a class="btn btn-primary" href="app/">Get Cloud Pro</a>
+            <p class="price-meta">Share with up to 10 editors</p>
+            <hr class="price-divider" />
+            <ul class="price-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Everything in Local (Free)</strong></span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Multi-device cloud sync &amp; persistent rooms</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Managed ZeyLabs Cloud (no Cloudflare setup needed)</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Up to 10 concurrent editors &amp; 10+ viewers</span></li>
+            </ul>
           </div>
 
           <div class="price-card">
+            <div class="price-rec" aria-hidden="true">&nbsp;</div>
             <h3>Enterprise</h3>
-            <p class="price-desc">Personalized white-label editions, branded PDFs, and team governance.</p>
             <div class="price-amount" data-monthly="$24" data-yearly="$240">$24<span class="price-period" data-period-monthly="/seat/mo" data-period-yearly="/seat/yr">/seat/mo</span></div>
-            <div class="price-note" data-note-monthly="Custom team &amp; review center billing" data-note-yearly="2 months free — save $48/seat/year">Custom team &amp; review center billing</div>
-            <ul class="price-list">
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Everything in Cloud Pro</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Personalized white-label build for review centers &amp; schools</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Formatted PDF export (A4, Letter, Legal, 16:9) with company headers &amp; footers</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Repeating diagonal watermarks &amp; commercial license</span></li>
-            </ul>
+            <div class="price-note" data-note-monthly="Custom team &amp; review center billing" data-note-yearly="Save $48/seat/year (2 months free)">Custom team &amp; review center billing</div>
+            <p class="price-sub">For organizations &amp; review centers</p>
             <a class="btn btn-secondary" href="app/">Try Enterprise PDF</a>
+            <p class="price-meta">White-label &amp; branded PDFs</p>
+            <hr class="price-divider" />
+            <div class="price-callout">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.4 6.6 6.6 2.4-6.6 2.4-2.4 6.6-2.4-6.6-6.6-2.4 6.6-2.4z"/></svg>
+              <span>Unlock branded PDFs &amp; white-label editions</span>
+            </div>
+            <ul class="price-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Everything in Cloud Pro</strong></span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Formatted PDF export (A4, Letter, Legal, 16:9) with company headers &amp; footers</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Repeating diagonal watermarks for protected handouts</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Personalized white-label branding &amp; commercial license</span></li>
+            </ul>
           </div>
         </div>
       </div>
