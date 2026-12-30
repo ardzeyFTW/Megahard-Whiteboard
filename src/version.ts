@@ -84,5 +84,5 @@ export async function checkUpdate(force = false): Promise<UpdateInfo | null> {
 export const isElectron = typeof navigator !== 'undefined' && /electron/i.test(navigator.userAgent);
 
 export function getInstallerUrl(version = APP_VERSION): string {
-  return `https://github.com/${GITHUB_REPO}/releases/download/v${version}/Megahard-Whiteboard-Setup-${version}.exe`;
+  return `https://github.com/${GITHUB_REPO}/releases/download/v${version}/Alpha-Whiteboard-Setup-${version}.exe`;
 }

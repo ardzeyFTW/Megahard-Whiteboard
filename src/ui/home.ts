@@ -41,7 +41,7 @@ export async function mountHome(root: HTMLElement): Promise<() => void> {
   page.append(
     h('header', { class: 'home-header' },
       h('div', { class: 'brand' }, logo,
-        h('h1', {}, 'Megahard Whiteboard')),
+        h('h1', {}, 'Alpha Whiteboard')),
       h('div', { class: 'home-actions' },
         h('label', { class: 'search-wrap' }, icon('search'), search),
         ...(!isElectron ? [textButton('Desktop App', () => showDownloadModal(), 'btn', 'desktop')] : []),

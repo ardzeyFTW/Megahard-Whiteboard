@@ -65,7 +65,7 @@ function createWindow() {
     height: 820,
     minWidth: 700,
     minHeight: 500,
-    title: 'Megahard Whiteboard',
+    title: 'Alpha Whiteboard',
     icon: getIconPath(),
     autoHideMenuBar: true,
     backgroundColor: '#f4f5f7',

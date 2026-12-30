@@ -1,5 +1,5 @@
 {
-  "name": "megahard-whiteboard",
+  "name": "alpha-whiteboard",
   "version": "0.1.9",
   "description": "A local-first whiteboard. Your boards stay on your device, and you can share them live.",
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -7,7 +7,7 @@
     "type": "git",
     "url": "git+https://github.com/ardzeyFTW/Megahard-Whiteboard.git"
   },
-  "homepage": "https://ardzeyftw.github.io/Megahard-Whiteboard/",
+  "homepage": "https://alpha.zeylabstech.com/",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -26,8 +26,8 @@
     "release": "node scripts/release.cjs"
   },
   "build": {
-    "appId": "com.megahard.whiteboard",
-    "productName": "Megahard Whiteboard",
+    "appId": "com.zeylabstech.alphawhiteboard",
+    "productName": "Alpha Whiteboard",
     "publish": {
       "provider": "github",
       "owner": "ardzeyFTW",
@@ -60,8 +60,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Megahard Whiteboard",
-      "artifactName": "Megahard-Whiteboard-Setup-${version}.${ext}"
+      "shortcutName": "Alpha Whiteboard",
+      "artifactName": "Alpha-Whiteboard-Setup-${version}.${ext}"
     }
   },
   "dependencies": {

@@ -328,7 +328,7 @@ export class Editor {
   /** The board's Yjs document: tracks changes for undo, and for live sharing. */
   readonly sync: BoardSync;
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly images: ImageCache;
+  readonly images: ImageCache;
   private dpr = 1;
   private width = 0;
   private height = 0;

@@ -1,6 +1,6 @@
 {
-  "name": "Megahard Whiteboard",
-  "short_name": "Megahard",
+  "name": "Alpha Whiteboard",
+  "short_name": "Alpha",
   "description": "A local-first whiteboard. Your boards never leave your device.",
   "start_url": "./",
   "scope": "./",

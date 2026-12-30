@@ -5,6 +5,7 @@ import type { Editor, LiveStroke, LocalPresence, RemotePerson, ToolInHand } from
 import type { Pt } from '../types';
 import { CreateRoomError, RoomConnection, createRoom, removeRoom, type ConnectionState } from '../sync/connection';
 import { MAX_EDITORS, PERSON_COLORS, type ErrorCode, type Role } from '../sync/protocol';
+import { currentPlan } from '../plans';
 import { myServer } from '../sync/config';
 import { buildJoinLink, serverHost } from '../sync/serverAddress';
 import { focusServerInput, serverForm } from './serverForm';
@@ -101,7 +102,13 @@ class Session {
   constructor(server: string, roomId: string, secret: string, name: string, private readonly ed: Editor) {
     this.conn = new RoomConnection({ server, roomId, secret, name, ydoc: ed.sync.ydoc });
     this.conn.onState((s) => {
-      if (s.kind === 'connected') this.conn.awareness.setLocalStateField('user', { name, color: PERSON_COLORS[s.color], role: s.role });
+      if (s.kind === 'connected') {
+        this.conn.awareness.setLocalStateField('user', { name, color: PERSON_COLORS[s.color], role: s.role });
+        const plan = currentPlan();
+        if (s.role === 'host' && s.room.editorLimit > plan.maxEditors) {
+          this.conn.setEditorLimit(plan.maxEditors);
+        }
+      }
       this.emit();
     });
     this.conn.awareness.on('change', () => {
@@ -543,7 +550,12 @@ export function setupCollab(ed: Editor, doc: BoardDoc, opts: CollabOptions, onCh
       if (share && session) {
         body.replaceChildren(...sharedView(share, session));
         unsubscribe = session.onChange(() => body.replaceChildren(...sharedView(share as ShareRecord, session as Session)));
-      } else if (!server || settingUp) body.replaceChildren(...serverSetupView());
+      } else if (currentPlan().cloudSync && !server) {
+        body.replaceChildren(
+          h('p', {}, 'Your plan includes managed ZeyLabs Cloud collaboration—no Cloudflare Worker setup is needed.'),
+          h('p', { class: 'muted limit-note' }, 'Managed cloud rooms are provisioned automatically once connected to your ZeyLabs Cloud endpoint.'),
+        );
+      } else if (!server || (!currentPlan().cloudSync && settingUp)) body.replaceChildren(...serverSetupView());
       else body.replaceChildren(...startView());
     };
 
@@ -607,13 +619,18 @@ export function setupCollab(ed: Editor, doc: BoardDoc, opts: CollabOptions, onCh
       return [
         h('p', {}, 'Invite people to draw on this board with you, live. Anyone with the link can join.'),
         h('ul', { class: 'share-facts' },
+          h('li', {}, currentPlan().id === 'free'
+            ? `Local (Free) plan: limited to ${currentPlan().maxEditors} editors and ${currentPlan().maxViewers} viewers. Upgrade to Cloud Pro for up to ${MAX_EDITORS} editors and multi-device sync.`
+            : `${currentPlan().name} plan: up to ${currentPlan().maxEditors} editors and ${currentPlan().maxViewers} viewers.`),
           h('li', {}, 'The board stays on your device. Your own sharing server keeps a copy only while it’s shared, and deletes it at most 7 days after.'),
           h('li', {}, 'If you leave, others can keep going for 1 hour. Their changes come back to you next time you open the app.'),
           h('li', {}, 'People with the view-only link get a board of their own beside yours, kept on their device. They can copy things from your board into it, but can’t save your board itself.'),
           h('li', {}, 'Shared boards aren’t end-to-end encrypted.')),
         field.el,
-        h('p', { class: 'muted limit-note' }, 'Your sharing server is set up. It’s also in Settings, where its address stays hidden until you open it. ',
-          h('button', { class: 'text-link', type: 'button', onclick: () => { settingUp = true; render(); } }, 'Change')),
+        currentPlan().cloudSync
+          ? h('p', { class: 'muted limit-note' }, 'Hosted on ZeyLabs Cloud — collaboration servers are managed automatically for your plan.')
+          : h('p', { class: 'muted limit-note' }, 'Your sharing server is set up. It’s also in Settings, where its address stays hidden until you open it. ',
+            h('button', { class: 'text-link', type: 'button', onclick: () => { settingUp = true; render(); } }, 'Change')),
         h('div', { class: 'dialog-buttons' }, startBtn),
       ];
     }
@@ -689,11 +706,13 @@ export function setupCollab(ed: Editor, doc: BoardDoc, opts: CollabOptions, onCh
 function limitRow(sess: Session) {
   const st = sess.state;
   if (st.kind !== 'connected') return '';
+  const plan = currentPlan();
+  const maxAllowed = Math.min(MAX_EDITORS, plan.maxEditors);
   const { editorLimit, editors, viewers, maxViewers } = st.room;
   const step = (label: string, to: number) => {
     const b = textButton('', () => sess.conn.setEditorLimit(to), 'btn stepper-btn', label === '+' ? 'plus' : 'minus');
     b.setAttribute('aria-label', label === '+' ? 'Allow one more editor' : 'Allow one fewer editor');
-    b.disabled = to < 1 || to > MAX_EDITORS;
+    b.disabled = to < 1 || to > maxAllowed;
     return b;
   };
   return h('div', { class: 'limit-row' },
@@ -701,7 +720,8 @@ function limitRow(sess: Session) {
       h('span', { class: 'field-label' }, 'People who can edit, including you'),
       h('div', { class: 'stepper' }, step('-', editorLimit - 1), h('output', { class: 'stepper-value', 'aria-live': 'polite' }, String(editorLimit)), step('+', editorLimit + 1))),
     h('p', { class: 'muted limit-note' },
-      `${editors} of ${editorLimit} editing ${editorLimit === 1 ? 'spot' : 'spots'} used. When they’re full, anyone opening the edit link joins as a viewer. ${viewers} of ${maxViewers} viewer places used.`));
+      `${editors} of ${editorLimit} editing ${editorLimit === 1 ? 'spot' : 'spots'} used. When they’re full, anyone opening the edit link joins as a viewer. ${viewers} of ${maxViewers} viewer places used.` +
+      (plan.id === 'free' ? ` Free plan caps sharing at ${maxAllowed} editors — Cloud Pro unlocks up to ${MAX_EDITORS}.` : '')));
 }
 
 function linkRow(label: string, link: string) {

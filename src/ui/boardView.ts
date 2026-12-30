@@ -18,6 +18,8 @@ import { setupCollab, type Collab, type CollabOptions } from './collab';
 import { saveGuestCache, saveYState } from '../db';
 import { APP_VERSION, checkUpdate, isElectron, isNewerVersion, type UpdateInfo } from '../version';
 import { showDownloadModal } from './downloadModal';
+import { showPdfExportModal } from './pdfExportModal';
+import { PLANS, PLAN_ORDER, currentPlan, currentPlanId, formatPlanPrice, setPlanId, type PlanId } from '../plans';
 
 interface DesktopUpdaterStatus {
   type: 'checking' | 'available' | 'progress' | 'downloaded' | 'error';
@@ -92,7 +94,7 @@ export function mountBoard(root: HTMLElement, doc: BoardDoc, opts: BoardOptions 
     else if (event.kind === 'boardAlmostFull') boardAlmostFull(event.bytes);
     else storageFull(event.usage);
   };
-  document.title = `${doc.name} · Megahard Whiteboard`;
+  document.title = `${doc.name} · Alpha Whiteboard`;
   const tools = createEditorTools(ed, view);
 
   const popoverButton = (anchor: () => HTMLElement, build: () => HTMLElement, placement: Placement = 'below') =>
@@ -107,7 +109,7 @@ export function mountBoard(root: HTMLElement, doc: BoardDoc, opts: BoardOptions 
   nameInput.addEventListener('change', () => {
     ed.rename(nameInput.value.trim() || 'Untitled board');
     nameInput.value = doc.name;
-    document.title = `${doc.name} · Megahard Whiteboard`;
+    document.title = `${doc.name} · Alpha Whiteboard`;
   });
   const undoBtn = iconButton('undo', 'Undo (Ctrl+Z)', () => ed.undo());
   const redoBtn = iconButton('redo', 'Redo (Ctrl+Y)', () => ed.redo());
@@ -152,6 +154,7 @@ export function mountBoard(root: HTMLElement, doc: BoardDoc, opts: BoardOptions 
         segmented<Pattern>([['none', 'Plain'], ['grid', 'Grid'], ['dots', 'Dots'], ['gridDots', 'Grid + dots']], doc.background.pattern, (pattern) => ed.setBackground({ pattern })),
         h('hr'),
         menuItem('download', 'Export as image (PNG)', () => void exportPng()),
+        menuItem('file', 'Export as PDF (Enterprise)', () => showPdfExportModal(doc, ed.images)),
         menuItem('file', `Save board file (${FILE_EXT})`, () => void saveFile()),
       ]),
       menuItem('fit', 'Zoom to fit', () => ed.zoomToFit()),
@@ -159,7 +162,7 @@ export function mountBoard(root: HTMLElement, doc: BoardDoc, opts: BoardOptions 
       ...(!isElectron ? [
         menuItem('desktop', 'Download standalone app (.exe)', showDownloadAppModal),
       ] : []),
-      menuItem('info', 'About Megahard Whiteboard', showAbout),
+      menuItem('info', 'About Alpha Whiteboard', showAbout),
       ...(availableUpdate?.available ? [
         h('hr'),
         h('button', {
@@ -170,7 +173,7 @@ export function mountBoard(root: HTMLElement, doc: BoardDoc, opts: BoardOptions 
           ? `Update ready — restart (v${availableUpdate.latestVersion})`
           : `Update: v${availableUpdate.latestVersion} available`),
       ] : []),
-      h('div', { class: 'menu-version-footer' }, `Megahard Whiteboard v${APP_VERSION}`)), 'below-end'));
+      h('div', { class: 'menu-version-footer' }, `Alpha Whiteboard v${APP_VERSION}`)), 'below-end'));
 
   if (window.desktopUpdater) {
     window.desktopUpdater.onStatusChange((status) => {
@@ -249,14 +252,58 @@ export function mountBoard(root: HTMLElement, doc: BoardDoc, opts: BoardOptions 
         h('span', {}, h('strong', {}, 'Image quality'),
           h('small', {}, 'Standard shrinks pictures to save space, with a little less detail when zoomed in. High keeps every pixel exactly as it was, but uses much more space. Hidden camera and location details are removed either way. Applies to images you add from now on.')),
         segmented<ImageQuality>([['standard', 'Standard'], ['high', 'High (lossless)']], ed.imageQuality, (q) => ed.setImageQuality(q))),
+      h('h3', {}, 'Plan & Cloud'),
+      planSetting(),
       h('h3', {}, 'Sharing'),
-      sharingServerSetting(),
+      sharingSection(),
       h('h3', {}, 'Keyboard'),
       h('div', { class: 'setting-row' },
         h('span', {}, h('strong', {}, 'Keyboard shortcuts'),
           h('small', {}, 'Change the keys for tools and see every shortcut.')),
         textButton('Edit', showShortcuts, 'btn', 'keyboard')),
     ));
+  }
+
+  const sharingContainer = h('div', { class: 'setting-block' });
+
+  function renderSharingSection() {
+    if (currentPlan().cloudSync) {
+      sharingContainer.replaceChildren(
+        h('strong', {}, 'Managed ZeyLabs Cloud'),
+        h('small', {}, `Your ${currentPlan().name} plan includes managed collaboration servers. Streaming and room hosting are handled automatically—no Cloudflare setup needed.`),
+      );
+      return;
+    }
+    sharingContainer.replaceChildren(sharingServerSetting());
+  }
+
+  function sharingSection() {
+    renderSharingSection();
+    return sharingContainer;
+  }
+
+  function planSetting() {
+    const info = h('small', {});
+    const paintInfo = () => {
+      const p = currentPlan();
+      const price = p.monthlyPrice === 0 ? 'Free forever' : `${formatPlanPrice(p, 'monthly')} or ${formatPlanPrice(p, 'yearly')} (2 months free)`;
+      info.textContent = `${p.name} — ${price}. ${p.tagline}`;
+    };
+    const picker = segmented<PlanId>(
+      PLAN_ORDER.map((id) => [id, PLANS[id].name]),
+      currentPlanId(),
+      (id) => {
+        setPlanId(id);
+        paintInfo();
+        renderSharingSection();
+        toast(`Switched active plan to ${PLANS[id].name}`);
+      },
+    );
+    paintInfo();
+    return h('div', { class: 'setting-block' },
+      h('strong', {}, 'Active plan'),
+      info,
+      picker);
   }
 
   /**
@@ -393,9 +440,9 @@ export function mountBoard(root: HTMLElement, doc: BoardDoc, opts: BoardOptions 
       },
     }, 'Check for updates');
 
-    showModal('About Megahard Whiteboard', h('div', { class: 'about' },
+    showModal('About Alpha Whiteboard', h('div', { class: 'about' },
       h('div', { class: 'about-version' }, `Version ${APP_VERSION}`),
-      h('p', {}, 'Megahard Whiteboard is a whiteboard that keeps your data with you. Your boards are stored on this device. Nothing is uploaded unless you share a board: then your own sharing server (a free Cloudflare account that you set up) keeps a copy while it’s shared, and deletes it at most 7 days after.'),
+      h('p', {}, 'Alpha Whiteboard (by ZeyLabs Tech) keeps your data with you. Your boards are stored on this device. Nothing is uploaded unless you share a board: then your own sharing server (a free Cloudflare account that you set up) keeps a copy while it’s shared, and deletes it at most 7 days after.'),
       h('p', {}, 'When you join someone’s board as a viewer, you get a board of your own beside it to write on. It stays on your device, and you can copy things from theirs into it.'),
       h('p', {}, `To move boards between devices or keep a backup, use "Save board file" here or "Back up all" on the home screen, then import the ${FILE_EXT} file wherever you need it.`),
       h('div', { class: 'about-update-section' }, checkBtn, statusP),
@@ -464,7 +511,7 @@ export function mountBoard(root: HTMLElement, doc: BoardDoc, opts: BoardOptions 
   function update() {
     // The name can change from elsewhere: undo, or someone else on a shared board.
     if (document.activeElement !== nameInput) nameInput.value = doc.name;
-    document.title = `${doc.name} · Megahard Whiteboard`;
+    document.title = `${doc.name} · Alpha Whiteboard`;
     undoSep.hidden = undoBtn.hidden = redoBtn.hidden = ed.readOnly;
     undoBtn.disabled = !ed.canUndo;
     redoBtn.disabled = !ed.canRedo;

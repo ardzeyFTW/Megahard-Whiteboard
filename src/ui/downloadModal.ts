@@ -3,7 +3,7 @@ import { icon } from './icons';
 import { APP_VERSION, RELEASES_PAGE, getInstallerUrl } from '../version';
 
 export function showDownloadModal(latestVersion = APP_VERSION) {
-  showModal('Download Megahard Whiteboard', h('div', { class: 'about' },
+  showModal('Download Alpha Whiteboard', h('div', { class: 'about' },
     h('p', {}, 'Get the dedicated Windows app for a permanent whiteboard on your PC:'),
     h('ul', { style: 'margin: 10px 0 16px 18px; color: var(--muted); font-size: 14px; line-height: 1.6;' },
       h('li', {}, h('strong', {}, 'Safe from cache wipes: '), 'Stored in Windows AppData, never deleted by browser history or cache cleanups.'),
