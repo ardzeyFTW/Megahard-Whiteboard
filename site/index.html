@@ -63,6 +63,12 @@
     header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 17px; }
     .brand img { width: 30px; height: 30px; }
+    .beta-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      line-height: 1.4;
+    }
     .header-links { display: flex; align-items: center; gap: 6px; }
     .header-links a { color: var(--muted); text-decoration: none; font-size: 15px; padding: 6px 10px; border-radius: 8px; }
     .header-links a:hover { color: var(--text); background: var(--accent-soft); }
@@ -182,11 +188,20 @@
     .final .cta { margin-top: 28px; }
 
     /* Pricing */
+    .pricing-controls {
+      display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+      margin-bottom: 32px;
+    }
     .billing-toggle {
       display: inline-flex; align-items: center; gap: 4px; padding: 4px;
       background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      margin-bottom: 32px;
     }
+    .currency-select {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px; font: 600 14px/1.2 var(--font);
+      cursor: pointer;
+    }
+    .currency-select:hover { border-color: var(--accent); }
     .billing-btn {
       border: 0; background: transparent; color: var(--muted); font: 600 14px/1.2 var(--font);
       padding: 8px 14px; border-radius: 7px; cursor: pointer; transition: background 0.15s, color 0.15s;
@@ -267,13 +282,14 @@
 <body>
   <header>
     <div class="wrap">
-      <a class="brand" href="./"><img src="icon.svg" alt="" />Alpha Whiteboard</a>
+      <a class="brand" href="./"><img src="icon.svg" alt="" />Alpha Whiteboard<span class="beta-badge">Beta</span></a>
       <nav class="header-links" aria-label="Site">
         <a class="hide-sm" href="#features">Features</a>
         <a class="hide-sm" href="#showcase">Showcase</a>
         <a class="hide-sm" href="#educators">Educators</a>
         <a class="hide-sm" href="#pricing">Pricing</a>
         <a class="hide-sm" href="#privacy">Privacy</a>
+        <a href="https://zeylabstech.com" target="_blank" rel="noopener noreferrer">About Us</a>
         <a href="https://github.com/ardzeyFTW/Megahard-Whiteboard">GitHub</a>
       </nav>
     </div>
@@ -281,7 +297,7 @@
 
   <main>
     <div class="hero wrap">
-      <p class="eyebrow">Local-first and private</p>
+      <p class="eyebrow">Public Beta · Local-first and private</p>
       <h1>A whiteboard that stays on your device</h1>
       <p class="lede">Sketch, plan and brainstorm on an infinite canvas with pens, sticky notes, shapes and templates. No account, it keeps working offline, and you can invite others to draw with you live.</p>
       <div class="cta">
@@ -291,7 +307,7 @@
         </a>
         <a class="btn btn-secondary" href="https://github.com/ardzeyFTW/Megahard-Whiteboard/releases/latest">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-          Download for Windows (.exe)
+          Download for Windows (Beta .exe)
         </a>
         <a class="btn btn-secondary" href="https://github.com/ardzeyFTW/Megahard-Whiteboard">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 00-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 015.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0012 .5z"/></svg>
@@ -593,20 +609,35 @@
         <h2>Free on your device. Upgrade for cloud &amp; teams.</h2>
         <p class="section-lede">Use the full whiteboard locally for free forever. Pay only when you want multi-device cloud sync, larger team sharing, or branded Enterprise PDF deliverables.</p>
 
-        <div class="billing-toggle" role="group" aria-label="Billing cycle">
-          <button class="billing-btn active" type="button" data-cycle="monthly">Monthly</button>
-          <button class="billing-btn" type="button" data-cycle="yearly">Yearly (2 months free)</button>
+        <div class="pricing-controls">
+          <div class="billing-toggle" role="group" aria-label="Billing cycle">
+            <button class="billing-btn active" type="button" data-cycle="monthly">Monthly</button>
+            <button class="billing-btn" type="button" data-cycle="yearly">Yearly (2 months free)</button>
+          </div>
+          <select id="currency-select" class="currency-select" aria-label="Currency">
+            <option value="USD">USD ($)</option>
+            <option value="PHP">PHP (₱)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+            <option value="SGD">SGD (S$)</option>
+            <option value="AUD">AUD (A$)</option>
+            <option value="CAD">CAD (C$)</option>
+            <option value="JPY">JPY (¥)</option>
+            <option value="INR">INR (₹)</option>
+            <option value="MYR">MYR (RM)</option>
+            <option value="IDR">IDR (Rp)</option>
+          </select>
         </div>
 
         <div class="pricing-grid">
           <div class="price-card">
             <div class="price-rec" aria-hidden="true">&nbsp;</div>
             <h3>Local (Free)</h3>
-            <div class="price-amount">$0<span class="price-period">/mo</span></div>
+            <div class="price-amount" data-plan="free">$0<span class="price-period">/mo</span></div>
             <div class="price-note">Free forever on your device</div>
             <p class="price-sub">No account required</p>
             <a class="btn btn-secondary" href="app/">Start Free</a>
-            <p class="price-meta">100% local &amp; offline</p>
+            <p class="price-meta">or <a href="https://github.com/ardzeyFTW/Megahard-Whiteboard/releases/latest">download for Windows (Beta .exe)</a></p>
             <hr class="price-divider" />
             <ul class="price-list">
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Unlimited local boards (web &amp; Windows .exe)</span></li>
@@ -619,8 +650,8 @@
           <div class="price-card featured">
             <div class="price-rec">Recommended</div>
             <h3>Cloud Pro</h3>
-            <div class="price-amount" data-monthly="$8" data-yearly="$80">$8<span class="price-period" data-period-monthly="/mo" data-period-yearly="/yr">/mo</span></div>
-            <div class="price-note" data-note-monthly="Billed monthly · cancel anytime" data-note-yearly="Save $16/year (2 months free)">Billed monthly · cancel anytime</div>
+            <div class="price-amount" data-plan="pro">$8<span class="price-period">/mo</span></div>
+            <div class="price-note" data-note-plan="pro">Billed monthly · cancel anytime</div>
             <p class="price-sub">Multi-device sync &amp; hosted rooms</p>
             <button class="btn btn-secondary is-soon" type="button" disabled>Coming soon</button>
             <p class="price-meta">Share with up to 10 editors</p>
@@ -636,21 +667,21 @@
           <div class="price-card">
             <div class="price-rec" aria-hidden="true">&nbsp;</div>
             <h3>Enterprise</h3>
-            <div class="price-amount" data-monthly="$24" data-yearly="$240">$24<span class="price-period" data-period-monthly="/seat/mo" data-period-yearly="/seat/yr">/seat/mo</span></div>
-            <div class="price-note" data-note-monthly="Custom team &amp; review center billing" data-note-yearly="Save $48/seat/year (2 months free)">Custom team &amp; review center billing</div>
+            <div class="price-amount" data-plan="enterprise">$24<span class="price-period">/seat/mo</span></div>
+            <div class="price-note" data-note-plan="enterprise">Custom team &amp; review center billing</div>
             <p class="price-sub">For organizations &amp; review centers</p>
             <button class="btn btn-secondary is-soon" type="button" disabled>Coming soon</button>
             <p class="price-meta">White-label &amp; branded PDFs</p>
             <hr class="price-divider" />
             <div class="price-callout">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.4 6.6 6.6 2.4-6.6 2.4-2.4 6.6-2.4-6.6-6.6-2.4 6.6-2.4z"/></svg>
-              <span>Unlock branded PDFs &amp; white-label editions</span>
+              <span>Your brand, your whiteboard — built for your org</span>
             </div>
             <ul class="price-list">
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Everything in Cloud Pro</strong></span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Formatted PDF export (A4, Letter, Legal, 16:9) with company headers &amp; footers</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Repeating diagonal watermarks for protected handouts</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Personalized white-label branding &amp; commercial license</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>White-label branding:</strong> Your app name, logo, accent colors, and custom domain / Windows .exe</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Branded PDF handouts:</strong> A4, Letter, Legal &amp; 16:9 with your headers, footers, and repeating diagonal watermarks</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span><strong>Built for large classes &amp; review centers:</strong> Custom viewer scaling, shareable brand profiles, and priority support</span></li>
             </ul>
           </div>
         </div>
@@ -716,6 +747,14 @@
       </div>
     </section>
 
+    <section id="about" class="center">
+      <div class="wrap">
+        <h2>About Us</h2>
+        <p class="section-lede">Alpha Whiteboard is built by ZeyLabs Tech.</p>
+        <a class="btn btn-secondary" href="https://zeylabstech.com" target="_blank" rel="noopener noreferrer">Visit ZeyLabs Tech</a>
+      </div>
+    </section>
+
     <section class="final">
       <div class="wrap">
         <h2>Ready to draw?</h2>
@@ -727,7 +766,7 @@
           </a>
           <a class="btn btn-secondary" href="https://github.com/ardzeyFTW/Megahard-Whiteboard/releases/latest">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-            Download for Windows (.exe)
+            Download for Windows (Beta .exe)
           </a>
         </div>
       </div>
@@ -738,6 +777,7 @@
     <div class="wrap">
       <p><strong>Alpha Whiteboard</strong> is a <a href="https://zeylabstech.com">ZeyLabs Tech</a> product hosted at <a href="https://alpha.zeylabstech.com">alpha.zeylabstech.com</a>.</p>
       <div class="footer-links">
+        <a href="https://zeylabstech.com" target="_blank" rel="noopener noreferrer">About Us</a>
         <a href="terms.html">Terms of Service</a>
         <a href="privacy.html">Privacy Policy</a>
         <a href="refunds.html">Refund Policy</a>
@@ -770,23 +810,131 @@
       });
     });
 
+    // Region-specific currency pricing (detected locally via timezone/locale, zero tracking)
+    const CURRENCIES = {
+      USD: { symbol: '$', pro: 8, enterprise: 24 },
+      PHP: { symbol: '₱', pro: 450, enterprise: 1350 },
+      EUR: { symbol: '€', pro: 7, enterprise: 22 },
+      GBP: { symbol: '£', pro: 6, enterprise: 19 },
+      SGD: { symbol: 'S$', pro: 11, enterprise: 32 },
+      AUD: { symbol: 'A$', pro: 12, enterprise: 36 },
+      CAD: { symbol: 'C$', pro: 11, enterprise: 33 },
+      JPY: { symbol: '¥', pro: 1200, enterprise: 3600 },
+      INR: { symbol: '₹', pro: 650, enterprise: 1950 },
+      MYR: { symbol: 'RM', pro: 35, enterprise: 105 },
+      IDR: { symbol: 'Rp', pro: 125000, enterprise: 375000 },
+    };
+
+    const EURO_ZONES = [
+      'Europe/Amsterdam', 'Europe/Athens', 'Europe/Berlin', 'Europe/Bratislava',
+      'Europe/Brussels', 'Europe/Dublin', 'Europe/Helsinki', 'Europe/Lisbon',
+      'Europe/Ljubljana', 'Europe/Luxembourg', 'Europe/Madrid', 'Europe/Malta',
+      'Europe/Paris', 'Europe/Riga', 'Europe/Rome', 'Europe/Tallinn',
+      'Europe/Vienna', 'Europe/Vilnius', 'Europe/Zagreb', 'Europe/Nicosia',
+    ];
+    const EURO_COUNTRIES = [
+      'AT', 'BE', 'CY', 'DE', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR',
+      'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PT', 'SI', 'SK',
+    ];
+    const CAD_ZONES = [
+      'America/Toronto', 'America/Vancouver', 'America/Montreal',
+      'America/Edmonton', 'America/Winnipeg', 'America/Halifax',
+    ];
+
+    function detectCurrency() {
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        if (tz === 'Asia/Manila') return 'PHP';
+        if (tz === 'Europe/London') return 'GBP';
+        if (tz === 'Asia/Singapore') return 'SGD';
+        if (tz.startsWith('Australia/')) return 'AUD';
+        if (tz === 'Asia/Tokyo') return 'JPY';
+        if (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta') return 'INR';
+        if (tz === 'Asia/Kuala_Lumpur' || tz === 'Asia/Kuching') return 'MYR';
+        if (tz === 'Asia/Jakarta' || tz === 'Asia/Makassar' || tz === 'Asia/Jayapura' || tz === 'Asia/Pontianak') return 'IDR';
+        if (CAD_ZONES.includes(tz)) return 'CAD';
+        if (EURO_ZONES.includes(tz)) return 'EUR';
+      } catch {
+        // Ignore Intl errors and fall back to locale
+      }
+      const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+      for (const lang of langs) {
+        const parts = String(lang).split(/[-_]/);
+        const region = (parts[1] || '').toUpperCase();
+        if (region === 'PH') return 'PHP';
+        if (region === 'GB' || region === 'UK') return 'GBP';
+        if (region === 'SG') return 'SGD';
+        if (region === 'AU') return 'AUD';
+        if (region === 'CA') return 'CAD';
+        if (region === 'JP') return 'JPY';
+        if (region === 'IN') return 'INR';
+        if (region === 'MY') return 'MYR';
+        if (region === 'ID') return 'IDR';
+        if (EURO_COUNTRIES.includes(region)) return 'EUR';
+      }
+      return 'USD';
+    }
+
+    let currentCycle = 'monthly';
+    let currentCurrency = detectCurrency();
+    const currencySelect = document.getElementById('currency-select');
+    if (currencySelect) currencySelect.value = currentCurrency;
+
+    function formatMoney(symbol, amount) {
+      return symbol + amount.toLocaleString('en-US');
+    }
+
+    function renderPricing() {
+      const cfg = CURRENCIES[currentCurrency] || CURRENCIES.USD;
+      const isYearly = currentCycle === 'yearly';
+
+      const freeEl = document.querySelector('[data-plan="free"]');
+      if (freeEl) freeEl.innerHTML = cfg.symbol + '0<span class="price-period">/mo</span>';
+
+      const proEl = document.querySelector('[data-plan="pro"]');
+      if (proEl) {
+        const amt = isYearly ? cfg.pro * 10 : cfg.pro;
+        proEl.innerHTML = formatMoney(cfg.symbol, amt) + '<span class="price-period">' + (isYearly ? '/yr' : '/mo') + '</span>';
+      }
+
+      const entEl = document.querySelector('[data-plan="enterprise"]');
+      if (entEl) {
+        const amt = isYearly ? cfg.enterprise * 10 : cfg.enterprise;
+        entEl.innerHTML = formatMoney(cfg.symbol, amt) + '<span class="price-period">' + (isYearly ? '/seat/yr' : '/seat/mo') + '</span>';
+      }
+
+      const proNote = document.querySelector('[data-note-plan="pro"]');
+      if (proNote) {
+        proNote.textContent = isYearly
+          ? 'Save ' + formatMoney(cfg.symbol, cfg.pro * 2) + '/year (2 months free)'
+          : 'Billed monthly · cancel anytime';
+      }
+
+      const entNote = document.querySelector('[data-note-plan="enterprise"]');
+      if (entNote) {
+        entNote.textContent = isYearly
+          ? 'Save ' + formatMoney(cfg.symbol, cfg.enterprise * 2) + '/seat/year (2 months free)'
+          : 'Custom team & review center billing';
+      }
+    }
+
     // Billing cycle toggle (Monthly / Yearly with 2 months free)
     document.querySelectorAll('.billing-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const cycle = btn.getAttribute('data-cycle') || 'monthly';
+        currentCycle = btn.getAttribute('data-cycle') || 'monthly';
         document.querySelectorAll('.billing-btn').forEach((b) => b.classList.toggle('active', b === btn));
-        document.querySelectorAll('[data-monthly]').forEach((el) => {
-          const price = el.getAttribute('data-' + cycle);
-          const period = el.querySelector('.price-period');
-          const periodText = period ? period.getAttribute('data-period-' + cycle) : '';
-          if (price && period) el.innerHTML = price + '<span class="price-period" data-period-monthly="' + period.getAttribute('data-period-monthly') + '" data-period-yearly="' + period.getAttribute('data-period-yearly') + '">' + periodText + '</span>';
-        });
-        document.querySelectorAll('[data-note-monthly]').forEach((el) => {
-          const note = el.getAttribute('data-note-' + cycle);
-          if (note) el.textContent = note;
-        });
+        renderPricing();
       });
     });
+
+    if (currencySelect) {
+      currencySelect.addEventListener('change', () => {
+        currentCurrency = currencySelect.value;
+        renderPricing();
+      });
+    }
+
+    renderPricing();
 
     // The app used to live at this address. Its offline worker would otherwise keep serving the app here instead of this page.
     if ('serviceWorker' in navigator) {
