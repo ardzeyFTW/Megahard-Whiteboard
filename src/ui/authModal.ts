@@ -14,6 +14,8 @@ import {
   syncAllBoards,
   type CloudStatus,
 } from '../firebase/cloudSync';
+import { isPaddleConfigured, startPaddleCheckout, startPaymongoCheckout } from '../firebase/billing';
+import { myServer } from '../sync/config';
 import { h, showModal, toast } from './dom';
 
 const GOOGLE_ICON_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.4H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l4 3.1c.9-2.9 3.6-5 6.7-5z"/></svg>`;
@@ -183,6 +185,26 @@ export function showAuthModal(onChanged?: () => void): void {
     const statusLine = h('p', { class: 'auth-status', hidden: true });
     const syncBtn = h('button', { class: 'btn primary', type: 'button' }, 'Sync boards now');
     const signOutBtn = h('button', { class: 'btn', type: 'button' }, 'Sign out');
+    const usePaddle = isPaddleConfigured();
+    const upgradeLabel = usePaddle ? 'Upgrade to Cloud Pro ($6/mo)' : 'Upgrade to Cloud Pro (GCash / Maya / Card)';
+    const upgradeBtn = h('button', { class: 'btn auth-upgrade-btn', type: 'button', hidden: true }, upgradeLabel);
+    const canOfferCheckout = usePaddle || Boolean(myServer());
+
+    upgradeBtn.addEventListener('click', async () => {
+      upgradeBtn.disabled = true;
+      upgradeBtn.textContent = 'Opening checkout…';
+      statusLine.hidden = true;
+      try {
+        if (usePaddle) await startPaddleCheckout('pro', 'monthly');
+        else await startPaymongoCheckout('pro', 'monthly');
+      } catch (err) {
+        statusLine.textContent = err instanceof Error ? err.message : 'Could not open checkout.';
+        statusLine.hidden = false;
+      } finally {
+        upgradeBtn.disabled = false;
+        upgradeBtn.textContent = upgradeLabel;
+      }
+    });
 
     const updateMeter = (usedBytes: number, maxTotalBytes: number, boardCount: number, maxBoards: number, isFree: boolean) => {
       const bytesPct = Math.round((usedBytes / Math.max(1, maxTotalBytes)) * 100);
@@ -192,6 +214,7 @@ export function showAuthModal(onChanged?: () => void): void {
       meterFill.classList.toggle('is-warn', pct >= 80 && pct < 95);
       meterFill.classList.toggle('is-full', pct >= 95);
       meterText.textContent = `${pct}% of ${isFree ? 'free ' : ''}cloud sync used`;
+      upgradeBtn.hidden = !(isFree && canOfferCheckout);
       if (isFree && pct >= 80) {
         warnBanner.textContent = 'Your free cloud sync is almost full. Older boards will automatically stay local-only so your latest work keeps syncing.';
         warnBanner.hidden = false;
@@ -271,6 +294,7 @@ export function showAuthModal(onChanged?: () => void): void {
       warnBanner,
       statusLine,
       h('div', { class: 'auth-signed-in-actions' }, syncBtn, signOutBtn),
+      upgradeBtn,
       h('p', { class: 'muted auth-note' }, 'Boards with large embedded PDFs or images stay safely on your device and are skipped automatically.'),
     );
   };

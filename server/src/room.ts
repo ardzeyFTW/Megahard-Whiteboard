@@ -28,6 +28,13 @@ export interface Env {
   MAX_VIEWERS?: string;
   BROADCAST_VIEWER_THRESHOLD?: string;
   SEAT_HOLD_SECONDS?: string;
+  /** Optional Phase 1 PayMongo billing & Firebase Admin REST secrets. */
+  PAYMONGO_SECRET_KEY?: string;
+  PAYMONGO_WEBHOOK_SECRET?: string;
+  FIREBASE_WEB_API_KEY?: string;
+  FIREBASE_SERVICE_ACCOUNT_JSON?: string;
+  /** Optional Paddle Billing webhook secret. */
+  PADDLE_WEBHOOK_SECRET?: string;
 }
 
 export type AssetResult = 'ok' | 'exists' | 'not_found' | 'forbidden' | 'closed' | 'too_big' | 'room_full' | 'bad_type';

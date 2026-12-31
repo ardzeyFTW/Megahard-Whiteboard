@@ -1,6 +1,9 @@
 // HTTP entry point: creates rooms and hands WebSocket connections to the right room.
 import { ID_PATTERN, type CreatedRoom } from '../../src/sync/protocol';
 import { randomToken, sha256 } from './crypto';
+import { setUserPlanInFirestore, verifyFirebaseIdToken, type BillingCycle } from './firestoreAdmin';
+import { createPaymongoCheckout, parsePaidCheckoutEvent, verifyPaymongoSignature, type CheckoutPlan } from './paymongo';
+import { parsePaddleWebhookEvent, verifyPaddleSignature } from './paddle';
 import type { AssetResult, Env } from './room';
 
 export { Room } from './room';
@@ -62,6 +65,21 @@ export default {
       if (result === 'not_found') return new Response('Not found', { status: 404, headers: cors });
       if (result === 'forbidden') return new Response('Forbidden', { status: 403, headers: cors });
       return result === 'ok' ? new Response(null, { status: 204, headers: cors }) : json(result, 200, cors);
+    }
+
+    // Phase 1 PayMongo billing: create a hosted Checkout Session for the signed-in user.
+    if (url.pathname === '/billing/paymongo/checkout' && request.method === 'POST') {
+      return handlePaymongoCheckout(request, env, cors, origin);
+    }
+
+    // Phase 1 PayMongo billing: signed server-to-server webhook that upgrades `/users/{uid}.plan`.
+    if (url.pathname === '/webhooks/paymongo' && request.method === 'POST') {
+      return handlePaymongoWebhook(request, env);
+    }
+
+    // Paddle Billing: signed server-to-server webhook that updates `/users/{uid}.plan`.
+    if (url.pathname === '/webhooks/paddle' && request.method === 'POST') {
+      return handlePaddleWebhook(request, env);
     }
 
     if (url.pathname === '/') return new Response('Megahard Whiteboard collaboration server', { headers: cors });
@@ -127,4 +145,100 @@ export function originAllowed(origin: string, allowed: string): boolean {
 
 function json(body: unknown, status: number, headers: Record<string, string>): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
+async function handlePaymongoCheckout(
+  request: Request,
+  env: Env,
+  cors: Record<string, string>,
+  origin: string | null,
+): Promise<Response> {
+  if (!env.PAYMONGO_SECRET_KEY || !env.FIREBASE_WEB_API_KEY) {
+    return json({ error: 'PayMongo billing is not configured on this server yet.' }, 503, cors);
+  }
+  const idToken = bearer(request);
+  const user = await verifyFirebaseIdToken(idToken, env.FIREBASE_WEB_API_KEY);
+  if (!user) return json({ error: 'Please sign in again to start checkout.' }, 401, cors);
+
+  let body: { plan?: unknown; cycle?: unknown; seats?: unknown };
+  try {
+    body = (await request.json()) as { plan?: unknown; cycle?: unknown; seats?: unknown };
+  } catch {
+    return json({ error: 'Invalid JSON request body.' }, 400, cors);
+  }
+  const plan = body.plan;
+  const cycle = body.cycle;
+  if ((plan !== 'pro' && plan !== 'enterprise') || (cycle !== 'monthly' && cycle !== 'yearly')) {
+    return json({ error: 'Invalid plan or billing cycle.' }, 400, cors);
+  }
+  const seats = typeof body.seats === 'number' ? body.seats : 1;
+  const baseAppUrl = origin && origin.startsWith('http') ? `${origin}/app/` : 'https://alpha.zeylabstech.com/app/';
+  try {
+    const result = await createPaymongoCheckout({
+      secretKey: env.PAYMONGO_SECRET_KEY,
+      uid: user.uid,
+      email: user.email,
+      plan: plan as CheckoutPlan,
+      cycle: cycle as BillingCycle,
+      seats,
+      successUrl: `${baseAppUrl}?billing=success`,
+      cancelUrl: `${baseAppUrl}?billing=cancelled`,
+    });
+    return json(result, 200, cors);
+  } catch (err) {
+    return json({ error: err instanceof Error ? err.message : 'Checkout creation failed.' }, 502, cors);
+  }
+}
+
+async function handlePaymongoWebhook(request: Request, env: Env): Promise<Response> {
+  if (!env.PAYMONGO_WEBHOOK_SECRET || !env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    return new Response('Webhook not configured', { status: 503 });
+  }
+  const rawBody = await request.text();
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return new Response('Invalid JSON', { status: 400 });
+  }
+  const liveMode = Boolean((payload as { data?: { attributes?: { livemode?: boolean } } })?.data?.attributes?.livemode);
+  const valid = await verifyPaymongoSignature(rawBody, request.headers.get('Paymongo-Signature'), env.PAYMONGO_WEBHOOK_SECRET, liveMode);
+  if (!valid) return new Response('Invalid signature', { status: 401 });
+
+  const paid = parsePaidCheckoutEvent(payload);
+  if (!paid) return new Response('Ignored', { status: 200 });
+
+  await setUserPlanInFirestore(env.FIREBASE_SERVICE_ACCOUNT_JSON, paid.uid, paid.plan, {
+    provider: 'paymongo',
+    cycle: paid.cycle,
+    seats: paid.seats,
+    sessionId: paid.sessionId,
+  });
+  return new Response('OK', { status: 200 });
+}
+
+async function handlePaddleWebhook(request: Request, env: Env): Promise<Response> {
+  if (!env.PADDLE_WEBHOOK_SECRET || !env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    return new Response('Webhook not configured', { status: 503 });
+  }
+  const rawBody = await request.text();
+  const valid = await verifyPaddleSignature(rawBody, request.headers.get('Paddle-Signature'), env.PADDLE_WEBHOOK_SECRET);
+  if (!valid) return new Response('Invalid signature', { status: 401 });
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return new Response('Invalid JSON', { status: 400 });
+  }
+  const update = parsePaddleWebhookEvent(payload);
+  if (!update) return new Response('Ignored', { status: 200 });
+
+  await setUserPlanInFirestore(env.FIREBASE_SERVICE_ACCOUNT_JSON, update.uid, update.plan, {
+    provider: 'paddle',
+    cycle: update.cycle,
+    seats: update.seats,
+    sessionId: update.sessionId,
+  });
+  return new Response('OK', { status: 200 });
 }

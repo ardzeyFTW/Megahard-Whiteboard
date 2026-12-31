@@ -20,6 +20,6 @@
   ],
   "vars": {
     // Websites allowed to use this server, comma separated. ":*" allows any port.
-    "ALLOWED_ORIGINS": "https://ardzeyftw.github.io,http://localhost:*,http://127.0.0.1:*"
+    "ALLOWED_ORIGINS": "https://alpha.zeylabstech.com,https://ardzeyftw.github.io,http://localhost:*,http://127.0.0.1:*"
   }
 }
