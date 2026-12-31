@@ -10,15 +10,20 @@ import {
 } from '../pdfExport';
 import { readPrefs, writePrefs } from '../prefs';
 import { currentPlan } from '../plans';
+import { getBrand } from '../brand';
 import { saveBlob } from '../io';
 import { safeFileName } from '../util';
 import { h, segmented, showModal, textButton, toast } from './dom';
 
 function loadSavedPdfOptions(boardName: string): PdfExportOptions {
   const saved = readPrefs().pdfExport as Partial<PdfExportOptions> | undefined;
+  const brand = getBrand();
   return {
     ...DEFAULT_PDF_OPTIONS,
     ...(saved && typeof saved === 'object' ? saved : {}),
+    companyName: saved?.companyName || brand.companyName,
+    footerText: saved?.footerText || brand.pdfFooterText,
+    watermarkText: saved?.watermarkText || brand.pdfWatermarkText,
     headerTitle: saved?.headerTitle ?? boardName,
   };
 }

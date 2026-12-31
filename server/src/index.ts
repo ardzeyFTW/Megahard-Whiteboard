@@ -5,6 +5,7 @@ import type { AssetResult, Env } from './room';
 
 export { Room } from './room';
 export { Limiter } from './limiter';
+export { Relay } from './relay';
 
 /** Most rooms one network may create per hour (ROOMS_PER_HOUR can change it, e.g. for tests). */
 const ROOMS_PER_HOUR = 10;
@@ -37,6 +38,14 @@ export default {
     if (ws && request.method === 'GET') {
       if (!ID_PATTERN.test(ws[1])) return new Response('Not found', { status: 404, headers: cors });
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426, headers: cors });
+      const relayShard = url.searchParams.get('relay');
+      if (env.RELAYS && relayShard !== null && /^\d+$/.test(relayShard)) {
+        const shardName = `${ws[1]}:relay:${relayShard}`;
+        const relayUrl = new URL(request.url);
+        relayUrl.searchParams.set('room', ws[1]);
+        relayUrl.searchParams.set('shard', shardName);
+        return env.RELAYS.get(env.RELAYS.idFromName(shardName)).fetch(new Request(relayUrl.toString(), request));
+      }
       return env.ROOMS.get(env.ROOMS.idFromName(ws[1])).fetch(request);
     }
 

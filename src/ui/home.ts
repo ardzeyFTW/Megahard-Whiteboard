@@ -15,11 +15,18 @@ import { closePopover, confirmDialog, h, iconButton, openPopover, textButton, to
 import { LOGO_SVG, icon, type IconName } from './icons';
 import { isElectron } from '../version';
 import { showDownloadModal } from './downloadModal';
+import { getBrand } from '../brand';
+import { showBrandModal } from './brandModal';
+import { getCurrentUser, onAuthChange } from '../firebase/auth';
+import { listCloudBoardIds } from '../firebase/cloudSync';
+import { showAuthModal } from './authModal';
 
 export async function mountHome(root: HTMLElement): Promise<() => void> {
   let metas: BoardMeta[] = [];
   /** Boards this device is sharing. */
   let shared = new Set<string>();
+  /** Boards currently backed up to cloud sync. */
+  let cloudSynced = new Set<string>();
   let query = '';
 
   const page = h('div', { class: 'home' });
@@ -36,14 +43,45 @@ export async function mountHome(root: HTMLElement): Promise<() => void> {
     renderGrid();
   });
   const logo = h('span', { class: 'logo' });
-  logo.innerHTML = LOGO_SVG;
+  const brandTitle = h('h1', {});
+  const betaBadge = h('span', { class: 'beta-badge' }, 'Beta');
+  const syncBrandHeader = () => {
+    const brand = getBrand();
+    if (brand.logoDataUrl) {
+      logo.replaceChildren(h('img', { class: 'brand-custom-logo', src: brand.logoDataUrl, alt: '' }));
+    } else {
+      logo.innerHTML = LOGO_SVG;
+    }
+    brandTitle.textContent = brand.appName;
+    betaBadge.hidden = brand.hideBetaBadge;
+    document.title = brand.appName;
+  };
+  syncBrandHeader();
+
+  const accountBtn = textButton('Sign in', () => showAuthModal(() => void refresh()), 'btn auth-nav-btn', 'users');
+  const unsubAuth = onAuthChange((user) => {
+    const label = user ? user.displayName : 'Sign in';
+    accountBtn.replaceChildren(icon('users'), label);
+    accountBtn.title = user ? `Signed in as ${user.email}` : 'Sign in to sync boards across devices';
+    accountBtn.classList.toggle('is-signed-in', Boolean(user));
+    if (user) {
+      void listCloudBoardIds(user).then((ids) => {
+        cloudSynced = ids;
+        if (page.isConnected) renderGrid();
+      }).catch(() => undefined);
+    } else {
+      cloudSynced = new Set();
+      if (page.isConnected) renderGrid();
+    }
+  });
 
   page.append(
     h('header', { class: 'home-header' },
-      h('div', { class: 'brand' }, logo,
-        h('h1', {}, 'Alpha Whiteboard')),
+      h('div', { class: 'brand' }, logo, brandTitle, betaBadge),
       h('div', { class: 'home-actions' },
         h('label', { class: 'search-wrap' }, icon('search'), search),
+        accountBtn,
+        textButton('Branding', () => showBrandModal(() => syncBrandHeader()), 'btn', 'sparkle'),
         ...(!isElectron ? [textButton('Desktop App', () => showDownloadModal(), 'btn', 'desktop')] : []),
         textButton('Import', () => fileInput.click(), 'btn', 'upload'),
         textButton('Back up all', () => void backupAll(), 'btn', 'download'))),
@@ -68,7 +106,15 @@ export async function mountHome(root: HTMLElement): Promise<() => void> {
   });
 
   async function refresh() {
-    [metas, shared] = await Promise.all([listBoards(), listShares().then((all) => new Set(all.map((s) => s.boardId)))]);
+    const user = getCurrentUser();
+    const [nextMetas, nextShared, nextCloud] = await Promise.all([
+      listBoards(),
+      listShares().then((all) => new Set(all.map((s) => s.boardId))),
+      user ? listCloudBoardIds(user).catch(() => new Set<string>()) : Promise.resolve(new Set<string>()),
+    ]);
+    metas = nextMetas;
+    shared = nextShared;
+    cloudSynced = nextCloud;
     renderGrid();
     void updateStorage();
   }
@@ -84,7 +130,10 @@ export async function mountHome(root: HTMLElement): Promise<() => void> {
   function card(m: BoardMeta) {
     const title = h('span', { class: 'card-title', title: m.name }, m.name);
     const titleWrap = h('div', { class: 'card-text' }, title,
-      h('span', { class: 'card-date' }, shared.has(m.id) ? h('span', { class: 'shared-tag' }, 'Shared') : null, `Edited ${relativeTime(m.updatedAt)}`));
+      h('span', { class: 'card-date' },
+        shared.has(m.id) ? h('span', { class: 'shared-tag' }, 'Shared') : null,
+        cloudSynced.has(m.id) ? h('span', { class: 'cloud-tag' }, 'Saved to cloud') : null,
+        `Edited ${relativeTime(m.updatedAt)}`));
     const more: HTMLButtonElement = iconButton('more', `Options for ${m.name}`, () => openPopover(more, cardMenu(m, title), 'below-end'));
     return h('div', { class: 'board-card' },
       h('a', { class: 'thumb', href: `#/board/${m.id}`, 'aria-label': `Open ${m.name}` },
@@ -216,6 +265,10 @@ export async function mountHome(root: HTMLElement): Promise<() => void> {
           '.',
         ),
       ] : []),
+      h('p', { class: 'about-line' },
+        'About Us: ',
+        h('a', { href: 'https://zeylabstech.com', target: '_blank', rel: 'noopener noreferrer' }, 'ZeyLabs Tech'),
+      ),
     );
     return usage;
   }
@@ -244,6 +297,7 @@ export async function mountHome(root: HTMLElement): Promise<() => void> {
     }
   }
   return () => {
+    unsubAuth();
     closePopover();
     page.remove();
   };

@@ -66,6 +66,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.3.9",
+    "firebase": "^13.5.1",
     "fractional-indexing": "^4.0.0",
     "lib0": "^0.2.119",
     "pdfjs-dist": "^6.4.299",

@@ -13,6 +13,10 @@ export const MSG_AWARENESS = 1;
 export const MAX_EDITORS = 10;
 /** Most viewers at once (a server can raise it with its MAX_VIEWERS setting). The owner can always get in. */
 export const MAX_VIEWERS = 10;
+/** At or above this viewer count, rooms enter broadcast/lecture mode and stop fanning out viewer presence. */
+export const BROADCAST_VIEWER_THRESHOLD = 50;
+/** Target number of viewers per fan-out relay Durable Object shard. */
+export const RELAY_SHARD_SIZE = 500;
 /** How long an editor who drops off keeps their spot, so a wifi blip doesn't hand it to someone else. */
 export const SEAT_HOLD_SECONDS = 120;
 export const MAX_NAME = 40;
@@ -37,6 +41,8 @@ export interface RoomStatus {
   /** Viewers here now, and the most the room takes. */
   viewers: number;
   maxViewers: number;
+  /** True when viewer count is at or above BROADCAST_VIEWER_THRESHOLD and viewer presence fan-out is suppressed. */
+  broadcastMode?: boolean;
 }
 
 export type ClientMessage =

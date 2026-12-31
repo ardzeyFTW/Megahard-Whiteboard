@@ -10,7 +10,7 @@ import * as encoding from 'lib0/encoding';
 import * as decoding from 'lib0/decoding';
 import * as sync from 'y-protocols/sync';
 import {
-  CLOSE_CODES, GRACE_SECONDS, MAX_EDITORS, MAX_NAME, MAX_VIEWERS, MSG_AWARENESS, MSG_SYNC, PERSON_COLORS, PICKUP_SECONDS, SEAT_HOLD_SECONDS,
+  BROADCAST_VIEWER_THRESHOLD, CLOSE_CODES, GRACE_SECONDS, MAX_EDITORS, MAX_NAME, MAX_VIEWERS, MSG_AWARENESS, MSG_SYNC, PERSON_COLORS, PICKUP_SECONDS, SEAT_HOLD_SECONDS,
   type ClientMessage, type ErrorCode, type HostStatus, type Role, type RoomStatus, type ServerMessage,
 } from '../../src/sync/protocol';
 import { sha256 } from './crypto';
@@ -18,6 +18,7 @@ import { sha256 } from './crypto';
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   LIMITER: DurableObjectNamespace<import('./limiter').Limiter>;
+  RELAYS?: DurableObjectNamespace<import('./relay').Relay>;
   ALLOWED_ORIGINS: string;
   /** Overrides for testing; normally 1 hour, 7 days and 50 MB. */
   GRACE_SECONDS?: string;
@@ -25,6 +26,7 @@ export interface Env {
   ROOM_LIMIT_MB?: string;
   ROOMS_PER_HOUR?: string;
   MAX_VIEWERS?: string;
+  BROADCAST_VIEWER_THRESHOLD?: string;
   SEAT_HOLD_SECONDS?: string;
 }
 
@@ -86,6 +88,8 @@ export class Room extends DurableObject<Env> {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Editors who dropped off recently: their seat, until this time. Kept only in memory, which is fine if the room sleeps. */
   private held = new Map<string, number>();
+  /** Registered fan-out relay shards: shardName -> viewer count. */
+  private relays = new Map<string, number>();
   private viewerBudget = new WeakMap<WebSocket, { tokens: number; at: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -116,6 +120,28 @@ export class Room extends DurableObject<Env> {
 
   private get maxViewers() {
     return Number(this.env.MAX_VIEWERS || MAX_VIEWERS);
+  }
+
+  private get broadcastThreshold(): number {
+    const raw = this.env.BROADCAST_VIEWER_THRESHOLD;
+    if (raw === undefined || raw === '') return BROADCAST_VIEWER_THRESHOLD;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : BROADCAST_VIEWER_THRESHOLD;
+  }
+
+  private relayedViewerCount(): number {
+    let total = 0;
+    for (const count of this.relays.values()) total += count;
+    return total;
+  }
+
+  private viewerCount(leaving?: WebSocket): number {
+    return this.people(leaving).filter((p) => p.att.role === 'view').length + this.relayedViewerCount();
+  }
+
+  private isBroadcastMode(leaving?: WebSocket): boolean {
+    const threshold = this.broadcastThreshold;
+    return threshold > 0 && this.viewerCount(leaving) >= threshold;
   }
 
   /** How many people can edit, the owner included. Set by the owner. */
@@ -154,9 +180,73 @@ export class Room extends DurableObject<Env> {
   async remove(hostKey: string, reason: 'stopped' | 'collected'): Promise<'ok' | 'not_found' | 'forbidden'> {
     const check = await this.checkHost(hostKey);
     if (check !== 'ok') return check;
-    for (const ws of this.ctx.getWebSockets()) this.fail(ws, reason === 'stopped' ? 'stopped' : 'closed');
+    const errCode: ErrorCode = reason === 'stopped' ? 'stopped' : 'closed';
+    for (const ws of this.ctx.getWebSockets()) this.fail(ws, errCode);
+    this.closeRelays(errCode);
     await this.wipe();
     return 'ok';
+  }
+
+  // ------------------------------------------------------------ fan-out relays (RPC)
+
+  /** Verify a viewer secret and check room capacity before a relay accepts the viewer. */
+  async verifyViewer(secret: string): Promise<'ok' | 'not_found' | 'forbidden' | 'closed' | 'full'> {
+    const hashes = this.getMeta<SecretHashes>('hashes');
+    if (!hashes) return 'not_found';
+    if (typeof secret !== 'string' || !secret) return 'forbidden';
+    const hash = await sha256(secret);
+    if (hash !== hashes.view && hash !== hashes.edit && hash !== hashes.host) return 'forbidden';
+    if (this.life().state === 'closed') return 'closed';
+    if (this.viewerCount() >= this.maxViewers) return 'full';
+    return 'ok';
+  }
+
+  /** Full Yjs document snapshot for initializing a newly connected relayed viewer. */
+  async getDocSnapshot(): Promise<Uint8Array> {
+    return Y.encodeStateAsUpdate(this.loadDoc());
+  }
+
+  /** Track a fan-out relay shard's active viewer count and broadcast updated status. */
+  async registerRelay(shardName: string, viewerCount: number): Promise<RoomStatus> {
+    if (viewerCount > 0) this.relays.set(shardName, viewerCount);
+    else this.relays.delete(shardName);
+    const room = this.status();
+    this.broadcastStatus();
+    return room;
+  }
+
+  private forwardBinaryToRelays(msg: Uint8Array) {
+    if (!this.relays.size || !this.env.RELAYS) return;
+    const payload = msg.slice().buffer;
+    for (const shardName of [...this.relays.keys()]) {
+      const stub = this.env.RELAYS.get(this.env.RELAYS.idFromName(shardName));
+      void stub.broadcastBinary(payload).catch(() => {
+        this.relays.delete(shardName);
+      });
+    }
+  }
+
+  private forwardStatusToRelays(room: RoomStatus) {
+    if (!this.relays.size || !this.env.RELAYS) return;
+    for (const shardName of [...this.relays.keys()]) {
+      const stub = this.env.RELAYS.get(this.env.RELAYS.idFromName(shardName));
+      void stub.broadcastStatus(room).catch(() => {
+        this.relays.delete(shardName);
+      });
+    }
+  }
+
+  private closeRelays(code: ErrorCode) {
+    if (!this.relays.size || !this.env.RELAYS) {
+      this.relays.clear();
+      return;
+    }
+    const shards = [...this.relays.keys()];
+    this.relays.clear();
+    for (const shardName of shards) {
+      const stub = this.env.RELAYS.get(this.env.RELAYS.idFromName(shardName));
+      void stub.closeAll(code).catch(() => {});
+    }
   }
 
   // ------------------------------------------------------------ images
@@ -254,6 +344,7 @@ export class Room extends DurableObject<Env> {
       this.flush();
       this.compact();
       for (const p of this.people()) if (p.att.role !== 'host') this.fail(p.ws, 'closed');
+      this.closeRelays('closed');
       await this.setLife({ state: 'closed', deleteAt: now + this.pickupMs });
     } else if (life.state === 'closed') {
       if (now < life.deleteAt) return void (await this.ctx.storage.setAlarm(life.deleteAt));
@@ -341,7 +432,7 @@ export class Room extends DurableObject<Env> {
       const seats = this.editorSeats(ws);
       if (!(seat && seats.has(seat)) && seats.size >= this.editorLimit - 1) given = 'view';
     }
-    if (given === 'view' && others.filter((p) => p.att.role === 'view').length >= this.maxViewers) return this.fail(ws, 'full');
+    if (given === 'view' && this.viewerCount(ws) >= this.maxViewers) return this.fail(ws, 'full');
     // Editors (and the owner) get different colours: the first one nobody editing is using. Viewers show no cursor, so they just take a free one.
     const used = new Set(others.filter((p) => given === 'view' || p.att.role !== 'view').map((p) => p.att.color));
     const free = PERSON_COLORS.findIndex((_, i) => !used.has(i));
@@ -357,7 +448,10 @@ export class Room extends DurableObject<Env> {
     encoding.writeVarUint(encoder, MSG_SYNC);
     sync.writeSyncStep1(encoder, this.loadDoc());
     ws.send(encoding.toUint8Array(encoder));
-    for (const p of others) this.send(p.ws, { t: 'resend_presence' });
+    const broadcast = this.isBroadcastMode();
+    for (const p of others) {
+      if (!broadcast || p.att.role !== 'view') this.send(p.ws, { t: 'resend_presence' });
+    }
     // Everyone sees the new head count (the owner's Share dialog shows how many spots are used).
     this.broadcastStatus();
   }
@@ -387,6 +481,8 @@ export class Room extends DurableObject<Env> {
    * nobody can speak for another person's presence ids.
    */
   private onPresence(ws: WebSocket, att: Attachment, decoder: decoding.Decoder) {
+    // In broadcast/lecture mode, suppress viewer presence fan-out to avoid O(N^2) traffic.
+    if (att.role === 'view' && this.isBroadcastMode()) return;
     const entries: [id: number, clock: number, state: string][] = [];
     try {
       const update = decoding.readVarUint8Array(decoder);
@@ -422,6 +518,7 @@ export class Room extends DurableObject<Env> {
     encoding.writeVarUint8Array(encoder, encoding.toUint8Array(inner));
     const msg = encoding.toUint8Array(encoder);
     for (const p of this.people()) if (p.ws !== ws) p.ws.send(msg);
+    if (att.role !== 'view') this.forwardBinaryToRelays(msg);
   }
 
   /** One person's announced state, with the parts this server knows better than they do filled in. Null: drop the update. */
@@ -473,8 +570,8 @@ export class Room extends DurableObject<Env> {
     if (!att.role) return;
     // An editor who drops off keeps their spot for a couple of minutes.
     if (att.role === 'edit' && att.seat) this.held.set(att.seat, Date.now() + this.seatHoldMs);
-    // Tell everyone this person's cursor is gone.
-    if (att.presence?.length) {
+    // Tell everyone this person's cursor is gone (skip viewer presence fan-out in broadcast mode).
+    if (att.presence?.length && !(att.role === 'view' && this.isBroadcastMode(ws))) {
       const inner = encoding.createEncoder();
       encoding.writeVarUint(inner, att.presence.length);
       for (const [id, clock] of att.presence) {
@@ -487,6 +584,7 @@ export class Room extends DurableObject<Env> {
       encoding.writeVarUint8Array(encoder, encoding.toUint8Array(inner));
       const msg = encoding.toUint8Array(encoder);
       for (const p of this.people(ws)) p.ws.send(msg);
+      if (att.role !== 'view') this.forwardBinaryToRelays(msg);
     }
     if (att.role === 'host' && !this.people(ws).some((p) => p.att.role === 'host')) {
       // The host left: guests can carry on for a while.
@@ -526,11 +624,13 @@ export class Room extends DurableObject<Env> {
     const people = this.people(leaving);
     const hostOnline = people.some((p) => p.att.role === 'host');
     const life = this.life();
+    const viewers = people.filter((p) => p.att.role === 'view').length + this.relayedViewerCount();
     const counts = {
       editorLimit: this.editorLimit,
       editors: 1 + this.editorSeats(leaving).size,
-      viewers: people.filter((p) => p.att.role === 'view').length,
+      viewers,
       maxViewers: this.maxViewers,
+      broadcastMode: this.isBroadcastMode(leaving),
     };
     // While the host is leaving, the new grace period may not be stored yet.
     if (life.state === 'live' && !hostOnline) return { state: 'grace', hostOnline, closesIn: this.graceMs, ...counts };
@@ -540,6 +640,7 @@ export class Room extends DurableObject<Env> {
   private broadcastStatus(leaving?: WebSocket) {
     const room = this.status(leaving);
     for (const p of this.people(leaving)) this.send(p.ws, { t: 'status', room });
+    this.forwardStatusToRelays(room);
   }
 
   private send(ws: WebSocket, msg: ServerMessage) {
@@ -591,6 +692,7 @@ export class Room extends DurableObject<Env> {
       sync.writeUpdate(encoder, update);
       const msg = encoding.toUint8Array(encoder);
       for (const p of this.people()) if (p.ws !== origin) p.ws.send(msg);
+      this.forwardBinaryToRelays(msg);
       this.queueSave(update);
     });
     this.doc = doc;

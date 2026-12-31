@@ -9,6 +9,9 @@ import { rememberName } from './sync/names';
 import { parseJoinHash, serverHost } from './sync/serverAddress';
 import type { BoardDoc } from './types';
 import { BoardSync } from './sync/boardSync';
+import { applyBrandTheme, getBrand } from './brand';
+
+applyBrandTheme();
 
 const root = document.getElementById('app') as HTMLElement;
 let teardown: (() => void | Promise<void>) | null = null;
@@ -59,7 +62,7 @@ async function route() {
     history.replaceState(null, '', '#/');
     toast('That link isn’t complete. Ask for it to be sent again.');
   }
-  document.title = 'Megahard Whiteboard';
+  document.title = getBrand().appName;
   teardown = await mountHome(root);
 }
 

@@ -1,7 +1,7 @@
 // Product tiers, pricing, and feature/sharing limits.
 // Local usage is always free; paid tiers cover multi-device cloud sync, higher sharing limits, and Enterprise PDF export.
 import { readPrefs, writePrefs } from './prefs';
-import { MAX_EDITORS, MAX_VIEWERS } from './sync/protocol';
+import { MAX_EDITORS } from './sync/protocol';
 
 export type PlanId = 'free' | 'pro' | 'enterprise';
 export type BillingCycle = 'monthly' | 'yearly';
@@ -16,6 +16,8 @@ export interface PlanDefinition {
   maxEditors: number;
   maxViewers: number;
   cloudSync: boolean;
+  broadcastMode: boolean;
+  relayFanout: boolean;
   enterprisePdf: boolean;
   features: string[];
 }
@@ -30,6 +32,8 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     maxEditors: 2,
     maxViewers: 3,
     cloudSync: false,
+    broadcastMode: false,
+    relayFanout: false,
     enterprisePdf: false,
     features: [
       'Unlimited local boards (browser & desktop app)',
@@ -41,30 +45,36 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     id: 'pro',
     name: 'Cloud Pro',
     tagline: 'Multi-device cloud sync and instant team sharing.',
-    monthlyPrice: 8,
-    yearlyPrice: 80,
+    monthlyPrice: 6,
+    yearlyPrice: 60,
     maxEditors: MAX_EDITORS,
-    maxViewers: MAX_VIEWERS,
+    maxViewers: 100,
     cloudSync: true,
+    broadcastMode: true,
+    relayFanout: false,
     enterprisePdf: false,
     features: [
       'Everything in Local (Free)',
       'Multi-device cloud sync & persistent rooms',
-      'Hosted sharing (no server setup, up to 10 editors)',
+      'Hosted sharing (no server setup, up to 10 editors & 100 viewers)',
+      'Broadcast / lecture mode for large rooms',
     ],
   },
   enterprise: {
     id: 'enterprise',
     name: 'Enterprise',
     tagline: 'Custom branding, formatted PDFs, and team controls.',
-    monthlyPrice: 24,
-    yearlyPrice: 240,
+    monthlyPrice: 17,
+    yearlyPrice: 170,
     maxEditors: MAX_EDITORS,
-    maxViewers: MAX_VIEWERS,
+    maxViewers: 2000,
     cloudSync: true,
+    broadcastMode: true,
+    relayFanout: true,
     enterprisePdf: true,
     features: [
       'Everything in Cloud Pro',
+      'High-scale fan-out relays (up to 2,000+ concurrent viewers)',
       'Formatted PDF export (A4, Letter, Legal, 16:9)',
       'Company headers, footers & repeating watermarks',
       'Commercial license & priority support',

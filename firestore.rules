@@ -1,0 +1,264 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Alpha Whiteboard
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: config
+// Document ID: syncPolicy
+// Access: Authenticated read-only; server/console write-only (no client writes).
+// Fields:
+//   - freeSyncEnabled: bool (optional; defaults to true when absent) - global kill switch for free-tier cloud sync writes
+//   - freePoolLimitBytes: int (optional) - global free-tier pool cap managed server-side
+//
+// Collection: users
+// Document ID: {uid} (must match request.auth.uid)
+// Access: Owner-only read/create/update; no client delete (contains PII: email).
+// Fields:
+//   - email: string (required, 0..320 chars, valid email format if non-empty) - user email address (PII)
+//   - displayName: string (required, 0..120 chars) - user display name
+//   - plan: string (required, enum: 'free' | 'pro' | 'enterprise', immutable by client) - subscription tier; must be 'free' on create
+//   - usedBytes: int (required, >= 0, plan-bounded; must be 0 on create) - tracked total synced board bytes
+//   - boardCount: int (required, >= 0, plan-bounded; must be 0 on create) - tracked synced board count
+//   - createdAt: int (required, > 0, immutable) - epoch ms timestamp when profile was created
+//   - updatedAt: int (required, > 0) - epoch ms timestamp of last profile update
+//
+//   Plan quotas enforced on create & update:
+//     - free:       usedBytes <= 2097152 (2 MB),    boardCount <= 5
+//     - pro:        usedBytes <= 52428800 (50 MB),  boardCount <= 100
+//     - enterprise: usedBytes <= 262144000 (250 MB), boardCount <= 500
+//
+// Collection: users/{uid}/boards
+// Document ID: {boardId} (1..120 chars, must match data.id)
+// Access: Owner-only read/create/update/delete. Create/update require parent /users/{uid} to exist.
+// Fields:
+//   - id: string (required, == boardId, 1..120 chars, immutable) - board identifier
+//   - name: string (required, 1..120 chars) - board display name
+//   - payload: string (required, >= 2 chars, plan-bounded) - serialized board JSON payload
+//   - sizeBytes: int (required, > 0, >= payload.size(), plan-bounded, hard ceiling 921600) - UTF-8 byte length of payload
+//   - createdAt: int (required, > 0, immutable) - epoch ms timestamp when board was created
+//   - updatedAt: int (required, > 0) - epoch ms timestamp of last board update
+//
+//   Per-board limits enforced on create & update:
+//     - free:       payload.size() <= 512000, sizeBytes <= 512000 (500 KB); blocked if /config/syncPolicy.freeSyncEnabled == false
+//     - pro:        payload.size() <= 921600, sizeBytes <= 921600 (900 KB)
+//     - enterprise: payload.size() <= 921600, sizeBytes <= 921600 (900 KB)
+//
+// Note on timestamps:
+//   Client schema stores createdAt and updatedAt as positive epoch-millisecond integers.
+//   For stronger clock-tampering resistance in a future hardening pass, migrate these fields
+//   to Firestore server timestamps (`request.time`).
+//
+// Note on quota enforcement:
+//   Rules enforce per-plan ceilings on /users/{uid}.usedBytes and boardCount and per-board
+//   sizeBytes bounds against payload.size(). True atomic cross-document reconciliation of
+//   usedBytes/boardCount against all board docs requires server-side triggers (Cloud Functions).
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path scoped to {uid}.
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Validate exact schema: all required fields present and no extraneous fields.
+    function hasExactFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    // Ensure specified fields have not changed on update.
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate email format when a non-empty email string is provided.
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Check if a plan value is one of the recognized subscription tiers.
+    function isValidPlan(plan) {
+      return plan in ['free', 'pro', 'enterprise'];
+    }
+
+    // Verify that the user profile document exists before writing subcollection data.
+    function hasUserProfile(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    // Read the user's authoritative plan from /users/{uid}.
+    function getUserPlan(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.plan;
+    }
+
+    // Enforce global free-tier sync kill switch from /config/syncPolicy.
+    // Fails open only if the policy document or freeSyncEnabled field is absent;
+    // blocks free-tier board writes whenever freeSyncEnabled is explicitly false.
+    function isFreeSyncAllowed() {
+      let policyPath = /databases/$(database)/documents/config/syncPolicy;
+      return !exists(policyPath) ||
+        get(policyPath).data.get('freeSyncEnabled', true) != false;
+    }
+
+    // ===============================================================
+    // Domain Validators (invoked in BOTH create and update rules)
+    // ===============================================================
+
+    // Enforce per-plan storage and board count ceilings on /users/{uid}.
+    function isWithinUserQuota(data) {
+      return (data.plan == 'free' &&
+              data.usedBytes <= 2097152 &&
+              data.boardCount <= 5) ||
+             (data.plan == 'pro' &&
+              data.usedBytes <= 52428800 &&
+              data.boardCount <= 100) ||
+             (data.plan == 'enterprise' &&
+              data.usedBytes <= 262144000 &&
+              data.boardCount <= 500);
+    }
+
+    // Validate full schema, types, lengths, ranges, and quotas for /users/{uid}.
+    function isValidUser(data) {
+      let allowedFields = [
+        'email',
+        'displayName',
+        'plan',
+        'usedBytes',
+        'boardCount',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasExactFields(data, allowedFields) &&
+        data.email is string &&
+        data.email.size() <= 320 &&
+        (data.email.size() == 0 || isValidEmail(data.email)) &&
+        data.displayName is string &&
+        data.displayName.size() <= 120 &&
+        isValidPlan(data.plan) &&
+        data.usedBytes is int &&
+        data.usedBytes >= 0 &&
+        data.boardCount is int &&
+        data.boardCount >= 0 &&
+        data.createdAt is int &&
+        data.createdAt > 0 &&
+        data.updatedAt is int &&
+        data.updatedAt > 0 &&
+        isWithinUserQuota(data);
+    }
+
+    // Validate full schema, types, lengths, and base bounds for /users/{uid}/boards/{boardId}.
+    // string.size() returns character count, which is always <= UTF-8 byte length; requiring
+    // sizeBytes >= payload.size() prevents under-reporting sizeBytes to bypass caps.
+    function isValidBoard(boardId, data) {
+      let allowedFields = [
+        'id',
+        'name',
+        'payload',
+        'sizeBytes',
+        'createdAt',
+        'updatedAt'
+      ];
+      return boardId.size() >= 1 &&
+        boardId.size() <= 120 &&
+        hasExactFields(data, allowedFields) &&
+        data.id is string &&
+        data.id == boardId &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        data.payload is string &&
+        data.payload.size() >= 2 &&
+        data.sizeBytes is int &&
+        data.sizeBytes > 0 &&
+        data.sizeBytes >= data.payload.size() &&
+        data.sizeBytes <= 921600 &&
+        data.createdAt is int &&
+        data.createdAt > 0 &&
+        data.updatedAt is int &&
+        data.updatedAt > 0;
+    }
+
+    // Enforce plan-specific board payload size ceilings and the global free-tier kill switch.
+    function isValidBoardForPlan(uid, data) {
+      let plan = getUserPlan(uid);
+      return (plan == 'free' &&
+              isFreeSyncAllowed() &&
+              data.payload.size() <= 512000 &&
+              data.sizeBytes <= 512000) ||
+             ((plan == 'pro' || plan == 'enterprise') &&
+              data.payload.size() <= 921600 &&
+              data.sizeBytes <= 921600);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Global sync policy (server/console-managed kill switch & pool limit).
+    match /config/syncPolicy {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // Private user profile documents (contains PII: email).
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      // New accounts must start on the 'free' plan with zero usage and board count.
+      allow create: if isOwner(uid) &&
+        isValidUser(request.resource.data) &&
+        request.resource.data.plan == 'free' &&
+        request.resource.data.usedBytes == 0 &&
+        request.resource.data.boardCount == 0;
+
+      // Owners may update profile/usage fields within plan quotas,
+      // but can never change plan (anti-privilege-escalation) or createdAt.
+      allow update: if isOwner(uid) &&
+        isValidUser(request.resource.data) &&
+        areImmutableFieldsUnchanged(['plan', 'createdAt']);
+
+      // Client-side account deletion is disallowed; handle via backend/admin workflow.
+      allow delete: if false;
+
+      // User-owned synced whiteboard documents.
+      match /boards/{boardId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid) &&
+          hasUserProfile(uid) &&
+          isValidBoard(boardId, request.resource.data) &&
+          isValidBoardForPlan(uid, request.resource.data);
+
+        allow update: if isOwner(uid) &&
+          hasUserProfile(uid) &&
+          isValidBoard(boardId, request.resource.data) &&
+          isValidBoardForPlan(uid, request.resource.data) &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']);
+
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // ===============================================================
+    // Default Deny Everything Else
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
