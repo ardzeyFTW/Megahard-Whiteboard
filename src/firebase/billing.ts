@@ -12,6 +12,10 @@ interface PaddleGlobal {
       items: Array<{ priceId: string; quantity: number }>;
       customer?: { email?: string };
       customData?: Record<string, string>;
+      settings?: {
+        variant?: 'one-page' | 'multi-page';
+        theme?: 'light' | 'dark';
+      };
     }) => void;
   };
 }
@@ -85,6 +89,7 @@ export async function startPaddleCheckout(
     paddleInitialized = true;
   }
   const quantity = plan === 'enterprise' ? Math.max(1, Math.min(500, Math.floor(seats || 1))) : 1;
+  const theme = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   paddle.Checkout.open({
     items: [{ priceId, quantity }],
     customer: user.email ? { email: user.email } : undefined,
@@ -94,6 +99,10 @@ export async function startPaddleCheckout(
       cycle,
       seats: String(quantity),
       billingProvider: 'paddle',
+    },
+    settings: {
+      variant: 'one-page',
+      theme,
     },
   });
 }
