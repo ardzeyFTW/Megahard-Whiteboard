@@ -208,12 +208,17 @@ async function handlePaymongoWebhook(request: Request, env: Env): Promise<Respon
   const paid = parsePaidCheckoutEvent(payload);
   if (!paid) return new Response('Ignored', { status: 200 });
 
-  await setUserPlanInFirestore(env.FIREBASE_SERVICE_ACCOUNT_JSON, paid.uid, paid.plan, {
-    provider: 'paymongo',
-    cycle: paid.cycle,
-    seats: paid.seats,
-    sessionId: paid.sessionId,
-  });
+  try {
+    await setUserPlanInFirestore(env.FIREBASE_SERVICE_ACCOUNT_JSON, paid.uid, paid.plan, {
+      provider: 'paymongo',
+      cycle: paid.cycle,
+      seats: paid.seats,
+      sessionId: paid.sessionId,
+    });
+  } catch (err) {
+    console.error('PayMongo webhook Firestore update failed:', err);
+    return new Response('Webhook processing failed', { status: 500 });
+  }
   return new Response('OK', { status: 200 });
 }
 
@@ -234,11 +239,16 @@ async function handlePaddleWebhook(request: Request, env: Env): Promise<Response
   const update = parsePaddleWebhookEvent(payload);
   if (!update) return new Response('Ignored', { status: 200 });
 
-  await setUserPlanInFirestore(env.FIREBASE_SERVICE_ACCOUNT_JSON, update.uid, update.plan, {
-    provider: 'paddle',
-    cycle: update.cycle,
-    seats: update.seats,
-    sessionId: update.sessionId,
-  });
+  try {
+    await setUserPlanInFirestore(env.FIREBASE_SERVICE_ACCOUNT_JSON, update.uid, update.plan, {
+      provider: 'paddle',
+      cycle: update.cycle,
+      seats: update.seats,
+      sessionId: update.sessionId,
+    });
+  } catch (err) {
+    console.error('Paddle webhook Firestore update failed:', err);
+    return new Response('Webhook processing failed', { status: 500 });
+  }
   return new Response('OK', { status: 200 });
 }
